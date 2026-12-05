@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+option csharp_namespace = "Registration.Contracts.Grpc";
+
+package capacity;
+
+// Dich vu quan ly suc chua lop hoc phan
+service CourseCapacity {
+
+    // Kiem tra so cho con lai
+    rpc CheckCapacity (CapacityRequest)
+        returns (CapacityResponse);
+
+    // Giu mot cho dang ky
+    rpc ReserveSeat (CapacityRequest)
+        returns (CapacityResponse);
+
+    // Tra lai mot cho khi huy dang ky
+    rpc ReleaseSeat (CapacityRequest)
+        returns (CapacityResponse);
+}
+
+// Du lieu yeu cau
+message CapacityRequest {
+    int32 course_id = 1;
+}
+
+// Du lieu phan hoi
+message CapacityResponse {
+    bool success = 1;
+    string message = 2;
+    int32 course_id = 3;
+    int32 capacity = 4;
+    int32 registered_count = 5;
+    int32 remaining_seats = 6;
+}
