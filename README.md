@@ -7,7 +7,10 @@ tra cứu, đăng ký và hủy đăng ký học phần.
 
 Hệ thống sử dụng REST API để giao tiếp với client,
 gRPC để giao tiếp giữa các service, RabbitMQ để phân phối
-sự kiện và SignalR để cập nhật dữ liệu theo thời gian thực.
+sự kiện và Audit Worker để lưu lịch sử thay đổi.
+
+SignalR sẽ được sử dụng để cập nhật số chỗ còn lại
+theo thời gian thực trong giai đoạn tiếp theo.
 
 ## 2. Công nghệ sử dụng
 
@@ -16,55 +19,78 @@ sự kiện và SignalR để cập nhật dữ liệu theo thời gian thực.
 - Entity Framework Core
 - PostgreSQL
 - gRPC và Protocol Buffers
-- RabbitMQ
-- SignalR
-- HTML, CSS, JavaScript
+- RabbitMQ và RabbitMQ.Client
+- Worker Service
+- SignalR (dự kiến)
+- HTML, CSS, JavaScript (dự kiến)
 - Docker và Docker Compose
 - Git và GitHub
 
 ## 3. Cấu trúc hệ thống
 
-- Registration.Api: Xử lý REST API và đăng ký học phần.
+- Registration.Api: Xử lý REST API, đăng ký, hủy đăng ký
+  và phát sự kiện RabbitMQ.
 - CourseCapacity.Service: Quản lý sức chứa qua gRPC.
-- Notification.Service: Thông báo thời gian thực.
-- Audit.Worker: Lưu lịch sử sự kiện.
-- Registration.Web: Giao diện website.
-- Registration.Contracts: Hợp đồng giao tiếp dùng chung.
+- Audit.Worker: Nhận sự kiện và lưu lịch sử đăng ký.
+- Registration.Contracts: Chứa DTO, hợp đồng gRPC,
+  hợp đồng sự kiện và cấu hình topology RabbitMQ.
+- Notification.Service: Thông báo thời gian thực
+  (đang phát triển).
+- Registration.Web: Giao diện website
+  (đang phát triển).
 
-## 4. Chức năng đã hoàn thành
+## 4. Kiến trúc hệ thống hiện tại
+
+```mermaid
+flowchart TD
+    A[Student Client] -->|REST API| B[Registration API]
+    B -->|gRPC| C[Course Capacity Service]
+    B --> D[(PostgreSQL)]
+    C --> D
+    B -->|Publish Event| E[RabbitMQ Topic Exchange]
+    E --> F[Audit Queue]
+    E --> G[Notification Queue]
+    F --> H[Audit Worker]
+    H --> D
+    G -.-> I[Notification Service - Planned]
+```
+
+## 5. Chức năng đã hoàn thành
+
+### Khởi tạo hệ thống
 
 - Khởi tạo Solution và 6 project.
+- Thiết lập Project Reference.
 - Khởi tạo PostgreSQL bằng Docker.
 - Xây dựng Model, DbContext và Migration.
 - Khởi tạo dữ liệu sinh viên và học phần mẫu.
+
+### Đăng ký học phần
+
 - Tra cứu danh sách và chi tiết học phần.
-- Giao tiếp giữa các service thông qua gRPC.
-- Kiểm tra sức chứa lớp học phần.
+- Kiểm tra sức chứa thông qua gRPC.
 - Đăng ký và hủy đăng ký học phần.
 - Ngăn đăng ký trùng.
 - Ngăn đăng ký vượt sức chứa.
 - Trả lại chỗ khi hủy đăng ký.
 - Ngăn hủy đăng ký nhiều lần.
 - Tra cứu học phần đã đăng ký của sinh viên.
-- Build Release thành công.
 
-## 5. Kiến trúc hiện tại
+### Xử lý bất đồng bộ
 
-Student Client
-|
-| REST API
-v
-Registration API
-|
-| gRPC
-v
-Course Capacity Service
-|
-v
-PostgreSQL Database
-
-Registration API và Course Capacity Service chạy
-độc lập, sử dụng chung PostgreSQL.
+- Khởi tạo RabbitMQ bằng Docker Compose.
+- Xây dựng Event Publisher.
+- Khai báo Topic Exchange và hai Queue độc lập.
+- Phát sự kiện RegistrationCreated.
+- Phát sự kiện RegistrationCancelled.
+- Phân phối cùng sự kiện đến nhiều Queue.
+- Xây dựng Audit Worker.
+- Giải mã và kiểm tra thông điệp JSON.
+- Lưu lịch sử sự kiện vào bảng AuditLogs.
+- Xác nhận thông điệp bằng ACK/NACK.
+- Ngăn lưu trùng sự kiện theo EventId.
+- Tiếp tục xử lý thông điệp sau khi Worker
+  được khởi động lại.
 
 ## 6. REST API
 
@@ -88,7 +114,52 @@ Hợp đồng gRPC được định nghĩa tại:
 
 src/Registration.Contracts/Protos/capacity.proto
 
-## 8. Hướng dẫn cài đặt và chạy hệ thống
+## 8. Cấu hình RabbitMQ
+
+### Exchange
+
+- Name: registration.events
+- Type: topic
+- Durable: true
+
+### Queue
+
+- registration.audit.queue
+- registration.notification.queue
+
+### Routing Key
+
+- registration.created
+- registration.cancelled
+
+### Binding Key
+
+- registration.\*
+
+Registration API đóng vai trò Producer.
+
+RabbitMQ định tuyến thông điệp từ Exchange
+đến hai Queue độc lập.
+
+Audit Worker đóng vai trò Consumer, nhận thông điệp
+từ registration.audit.queue, lưu dữ liệu vào PostgreSQL
+và gửi ACK sau khi xử lý thành công.
+
+Notification Queue được chuẩn bị cho Notification Service.
+
+## 9. Cơ sở dữ liệu
+
+Các bảng dữ liệu chính:
+
+- Students: Thông tin sinh viên.
+- Courses: Thông tin lớp học phần và sức chứa.
+- Registrations: Thông tin đăng ký học phần.
+- AuditLogs: Lịch sử sự kiện đăng ký và hủy đăng ký.
+
+Bảng AuditLogs sử dụng ràng buộc UNIQUE trên EventId
+để tránh lưu trùng sự kiện.
+
+## 10. Hướng dẫn cài đặt và chạy hệ thống
 
 ### Yêu cầu môi trường
 
@@ -103,30 +174,54 @@ Nếu chưa có EF Core CLI:
 dotnet tool install --global dotnet-ef --version 10.0.0
 ```
 
-### Khởi tạo PostgreSQL
+### Khởi tạo PostgreSQL và RabbitMQ
 
-Sao chép file .env.example thành .env và đặt mật khẩu.
+Nếu chưa có file .env, sao chép từ file mẫu:
 
 ```powershell
 Copy-Item .env.example .env
+```
+
+Cập nhật mật khẩu trong file .env.
+
+Khởi chạy các container:
+
+```powershell
 docker compose up -d
 docker compose ps
 ```
 
-### Cấu hình kết nối cơ sở dữ liệu
+Đảm bảo PostgreSQL và RabbitMQ đã hoạt động.
 
-Thay YOUR_PASSWORD bằng mật khẩu trong file .env.
+### Cấu hình kết nối PostgreSQL
+
+Thay YOUR_PASSWORD bằng mật khẩu PostgreSQL
+được thiết lập trong file .env.
 
 ```powershell
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5434;Database=registration_db;Username=registration_user;Password=YOUR_PASSWORD" --project src/Registration.Api
 
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5434;Database=registration_db;Username=registration_user;Password=YOUR_PASSWORD" --project src/CourseCapacity.Service
+
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5434;Database=registration_db;Username=registration_user;Password=YOUR_PASSWORD" --project src/Audit.Worker
+```
+
+### Cấu hình RabbitMQ
+
+Thay YOUR_RABBITMQ_PASSWORD bằng mật khẩu RabbitMQ
+được thiết lập trong file .env.
+
+```powershell
+dotnet user-secrets set "RabbitMQ:Password" "YOUR_RABBITMQ_PASSWORD" --project src/Registration.Api
+
+dotnet user-secrets set "RabbitMQ:Password" "YOUR_RABBITMQ_PASSWORD" --project src/Audit.Worker
 ```
 
 ### Khởi tạo cơ sở dữ liệu
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"
+
 dotnet ef database update --project src/Registration.Api
 ```
 
@@ -134,7 +229,16 @@ dotnet ef database update --project src/Registration.Api
 
 ```powershell
 docker cp database/seed.sql course-registration-db:/tmp/seed.sql
-docker exec course-registration-db psql -U registration_user -d registration_db -f /tmp/seed.sql
+
+docker exec course-registration-db psql -U registration_user -d registration_db -v ON_ERROR_STOP=1 -f /tmp/seed.sql
+```
+
+### Tạo bảng AuditLogs
+
+```powershell
+docker cp database/audit.sql course-registration-db:/tmp/audit.sql
+
+docker exec course-registration-db psql -U registration_user -d registration_db -v ON_ERROR_STOP=1 -f /tmp/audit.sql
 ```
 
 ### Build hệ thống
@@ -159,44 +263,60 @@ $env:ASPNETCORE_ENVIRONMENT = "Development"
 dotnet run --project src/Registration.Api --no-build --no-launch-profile --urls "http://localhost:8086"
 ```
 
+### Terminal 3 - Audit Worker
+
+```powershell
+$env:DOTNET_ENVIRONMENT = "Development"
+
+dotnet run --project src/Audit.Worker --no-build --no-launch-profile
+```
+
 ### Các cổng sử dụng
 
-| Thành phần              | Cổng |
-| ----------------------- | ---- |
-| PostgreSQL              | 5434 |
-| Registration API        | 8086 |
-| Course Capacity Service | 8087 |
+| Thành phần              | Cổng  |
+| ----------------------- | ----- |
+| PostgreSQL              | 5434  |
+| Registration API        | 8086  |
+| Course Capacity Service | 8087  |
+| RabbitMQ AMQP           | 5673  |
+| RabbitMQ Management     | 15673 |
 
-## 9. Kiểm thử hệ thống
+RabbitMQ Management:
 
-Các trường hợp kiểm thử:
+http://localhost:15673
 
-- Tra cứu danh sách học phần.
-- Tra cứu chi tiết học phần.
-- Kiểm tra sức chứa qua gRPC.
+## 11. Kết quả kiểm thử
+
+- Tra cứu danh sách và chi tiết học phần.
+- Giao tiếp gRPC giữa các service.
 - Đăng ký học phần thành công.
 - Từ chối đăng ký trùng.
 - Từ chối đăng ký khi lớp hết chỗ.
 - Đăng ký đồng thời không vượt sức chứa.
 - Hủy đăng ký và trả lại số chỗ.
-- Kiểm tra tính nhất quán của cơ sở dữ liệu.
+- Phát sự kiện đăng ký và hủy đăng ký.
+- Phân phối sự kiện đến hai Queue độc lập.
+- Audit Worker nhận và lưu lịch sử sự kiện.
+- Kiểm tra dữ liệu AuditLogs không có EventId trùng.
+- Build Release thành công.
 
-## 10. Tiến độ phát triển
+## 12. Tiến độ phát triển
 
 - Tuần 1: Khởi tạo hệ thống và cơ sở dữ liệu - Hoàn thành.
-- Tuần 2: gRPC, đăng ký và hủy học phần - Hoàn thành phần lập trình.
-- Tuần 3: RabbitMQ và Audit Worker.
+- Tuần 2: gRPC, đăng ký và hủy học phần - Hoàn thành.
+- Tuần 3: RabbitMQ và Audit Worker - Hoàn thành.
 - Tuần 4: SignalR và cập nhật thời gian thực.
 - Tuần 5: Xây dựng Frontend.
 - Tuần 6: Docker hóa, phục hồi sự cố và kiểm thử hệ thống.
 - Tuần 7: Hoàn thiện báo cáo bài tập lớn.
 
-## 11. Hướng phát triển tiếp theo
+## 13. Hướng phát triển tiếp theo
 
-- Phát sự kiện đăng ký và hủy đăng ký qua RabbitMQ.
-- Xây dựng Audit Worker.
-- Cập nhật số chỗ theo thời gian thực bằng SignalR.
-- Xây dựng giao diện website.
-- Hoàn thiện cơ chế phục hồi khi giao tiếp giữa
-  các service bị gián đoạn.
-- Docker hóa toàn bộ hệ thống.
+- Xây dựng Notification Service.
+- Tích hợp SignalR.
+- Cập nhật số chỗ học phần theo thời gian thực.
+- Xây dựng giao diện website đăng ký học phần.
+- Hoàn thiện cơ chế phục hồi sự cố giữa các service.
+- Bổ sung Outbox để hạn chế mất sự kiện khi phát thất bại.
+- Hoàn thiện Dockerfile và Docker Compose
+  cho toàn bộ hệ thống.

@@ -1,3 +1,5 @@
+using Registration.Api.Messaging;
+using Registration.Contracts.Events;
 using Registration.Contracts.DTOs;
 using Registration.Api.Models;
 using Npgsql;
@@ -22,7 +24,30 @@ builder.Services.AddGrpcClient<CourseCapacity.CourseCapacityClient>(
             builder.Configuration["GrpcServices:CourseCapacity"]!);
     });
 
+// Dang ky RabbitMQ Event Publisher
+builder.Services.AddSingleton<RabbitMqEventPublisher>();
+
+builder.Services.AddSingleton<IEventPublisher>(services =>
+    services.GetRequiredService<RabbitMqEventPublisher>());
+
 var app = builder.Build();
+
+// Khoi tao RabbitMQ Exchange va Queue
+try
+{
+    var publisher = app.Services
+        .GetRequiredService<RabbitMqEventPublisher>();
+
+    using var timeout =
+        new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+    await publisher.InitializeAsync(timeout.Token);
+}
+catch (Exception ex)
+{
+    app.Logger.LogError(
+        ex, "Khong the khoi tao RabbitMQ");
+}
 
 // Kiem tra API
 app.MapGet("/", () => "Registration API is running");
@@ -99,6 +124,7 @@ app.MapPost("/registrations", async (
     CreateRegistrationRequest request,
     RegistrationDbContext db,
     CourseCapacity.CourseCapacityClient client,
+    IEventPublisher publisher,
     ILogger<Program> logger) =>
 {
     // Kiem tra du lieu dau vao
@@ -275,22 +301,54 @@ app.MapPost("/registrations", async (
         "Student {StudentId} registered course {CourseId}",
         request.StudentId,
         request.CourseId);
+        // Tao su kien dang ky hoc phan
+var registrationEvent = new RegistrationEvent
+{
+    EventType = RegistrationEventTypes.Created,
+    RegistrationId = registration.Id,
+    StudentId = registration.StudentId,
+    CourseId = registration.CourseId,
+    RemainingSeats = reserve.RemainingSeats,
+    OccurredAt = DateTime.UtcNow
+};
 
-    return Results.Json(new
-    {
-        message = "Dang ky hoc phan thanh cong",
-        registrationId = registration.Id,
-        registration.StudentId,
-        registration.CourseId,
-        registration.Status,
-        remainingSeats = reserve.RemainingSeats
-    }, statusCode: 201);
+bool eventPublished = false;
+
+try
+{
+    using var timeout =
+        new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+    await publisher.PublishAsync(
+        registrationEvent, timeout.Token);
+
+    eventPublished = true;
+}
+catch (Exception ex)
+{
+    logger.LogError(
+        ex,
+        "Khong the phat su kien {EventId}",
+        registrationEvent.EventId);
+}
+
+return Results.Json(new
+{
+    message = "Dang ky hoc phan thanh cong",
+    registrationId = registration.Id,
+    registration.StudentId,
+    registration.CourseId,
+    registration.Status,
+    remainingSeats = reserve.RemainingSeats,
+    eventPublished
+}, statusCode: 201);
 });
 // Huy dang ky hoc phan
 app.MapDelete("/registrations/{id:int}", async (
     int id,
     RegistrationDbContext db,
     CourseCapacity.CourseCapacityClient client,
+    IEventPublisher publisher,
     ILogger<Program> logger) =>
 {
     // Tim ban ghi dang ky
@@ -377,16 +435,48 @@ app.MapDelete("/registrations/{id:int}", async (
     logger.LogInformation(
         "Registration {RegistrationId} cancelled",
         id);
+    // Tao su kien huy dang ky hoc phan
+var registrationEvent = new RegistrationEvent
+{
+    EventType = RegistrationEventTypes.Cancelled,
+    RegistrationId = registration.Id,
+    StudentId = registration.StudentId,
+    CourseId = registration.CourseId,
+    RemainingSeats = release.RemainingSeats,
+    OccurredAt = DateTime.UtcNow
+};
 
-    return Results.Ok(new
-    {
-        message = "Huy dang ky thanh cong",
-        registrationId = id,
-        registration.StudentId,
-        registration.CourseId,
-        status = "Cancelled",
-        remainingSeats = release.RemainingSeats
-    });
+bool eventPublished = false;
+
+try
+{
+    using var timeout =
+        new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+    await publisher.PublishAsync(
+        registrationEvent, timeout.Token);
+
+    eventPublished = true;
+}
+catch (Exception ex)
+{
+    logger.LogError(
+        ex,
+        "Khong the phat su kien {EventId}",
+        registrationEvent.EventId);
+}
+
+return Results.Ok(new
+{
+    message = "Huy dang ky thanh cong",
+    registrationId = id,
+    registration.StudentId,
+    registration.CourseId,
+    status = "Cancelled",
+    remainingSeats = release.RemainingSeats,
+    eventPublished
+});
+
 });
 // Lay danh sach hoc phan da dang ky cua sinh vien
 app.MapGet("/students/{studentId:int}/registrations", async (
