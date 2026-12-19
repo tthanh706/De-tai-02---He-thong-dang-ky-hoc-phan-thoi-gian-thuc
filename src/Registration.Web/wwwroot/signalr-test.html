@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Kiểm thử SignalR</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js"></script>
+
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f1f5f9;
+        padding: 40px;
+      }
+
+      .container {
+        max-width: 800px;
+        margin: auto;
+        background: white;
+        padding: 30px;
+        border-radius: 12px;
+      }
+
+      h1 {
+        color: #1e40af;
+      }
+
+      input,
+      button {
+        padding: 10px;
+        margin: 5px;
+      }
+
+      button {
+        background: #2563eb;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+
+      #status {
+        font-weight: bold;
+        color: #dc2626;
+      }
+
+      #remainingSeats {
+        font-size: 48px;
+        font-weight: bold;
+        color: #16a34a;
+      }
+
+      #logs {
+        background: #f8fafc;
+        padding: 15px;
+        min-height: 150px;
+        border: 1px solid #ddd;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <h1>Đăng ký học phần thời gian thực</h1>
+      <h3>Kiểm thử Notification Service - SignalR</h3>
+
+      <p>Trạng thái: <span id="status">Chưa kết nối</span></p>
+
+      <label>Mã học phần (ID):</label>
+      <input id="courseId" type="number" value="2" min="1" />
+
+      <button onclick="joinCourse()">Theo dõi</button>
+      <button onclick="leaveCourse()">Ngừng theo dõi</button>
+
+      <hr />
+
+      <h3>Số chỗ còn lại</h3>
+      <div id="remainingSeats">--</div>
+
+      <h3>Nhật ký thông báo</h3>
+      <div id="logs"></div>
+    </div>
+
+    <script>
+      let currentCourse = null;
+
+      const connection = new signalR.HubConnectionBuilder()
+        .withUrl("http://localhost:8088/hubs/courses")
+        .withAutomaticReconnect({
+          nextRetryDelayInMilliseconds: () => 5000,
+        })
+        .build();
+
+      function log(message) {
+        const time = new Date().toLocaleTimeString();
+        document.getElementById("logs").textContent =
+          `[${time}] ${message}\n` +
+          document.getElementById("logs").textContent;
+      }
+
+      function setStatus(message, color) {
+        const status = document.getElementById("status");
+        status.textContent = message;
+        status.style.color = color;
+      }
+
+      connection.on("CourseUpdated", (event) => {
+        if (event.courseId !== currentCourse) return;
+
+        document.getElementById("remainingSeats").textContent =
+          event.remainingSeats;
+
+        log(
+          `Sự kiện: ${event.eventType}` +
+            ` | Học phần: ${event.courseId}` +
+            ` | Số chỗ còn lại: ${event.remainingSeats}`,
+        );
+      });
+
+      connection.onreconnecting(() => {
+        setStatus("Đang kết nối lại...", "orange");
+        log("Mất kết nối SignalR");
+      });
+
+      connection.onreconnected(async () => {
+        setStatus("Đã kết nối lại", "green");
+
+        if (currentCourse !== null) {
+          await connection.invoke("JoinCourse", currentCourse);
+          log("Đã tham gia lại nhóm course-" + currentCourse);
+        }
+      });
+
+      connection.onclose(() => {
+        setStatus("Đã ngắt kết nối", "red");
+      });
+
+      async function start() {
+        try {
+          await connection.start();
+          setStatus("Đã kết nối SignalR", "green");
+          log("Kết nối Notification Service thành công");
+        } catch (error) {
+          log("Lỗi kết nối: " + error);
+          setTimeout(start, 5000);
+        }
+      }
+
+      async function joinCourse() {
+        const courseId = Number(document.getElementById("courseId").value);
+
+        if (!Number.isInteger(courseId) || courseId <= 0) {
+          log("CourseId không hợp lệ");
+          return;
+        }
+
+        try {
+          if (currentCourse !== null) {
+            await connection.invoke("LeaveCourse", currentCourse);
+          }
+
+          await connection.invoke("JoinCourse", courseId);
+          currentCourse = courseId;
+
+          document.getElementById("remainingSeats").textContent = "--";
+
+          log("Đang theo dõi nhóm course-" + courseId);
+        } catch (error) {
+          log("Lỗi tham gia nhóm: " + error);
+        }
+      }
+
+      async function leaveCourse() {
+        if (currentCourse !== null) {
+          try {
+            await connection.invoke("LeaveCourse", currentCourse);
+            log("Đã rời nhóm course-" + currentCourse);
+            currentCourse = null;
+
+            document.getElementById("remainingSeats").textContent = "--";
+          } catch (error) {
+            log("Lỗi rời nhóm: " + error);
+          }
+        }
+      }
+
+      start();
+    </script>
+  </body>
+</html>

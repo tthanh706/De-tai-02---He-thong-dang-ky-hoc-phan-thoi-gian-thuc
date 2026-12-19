@@ -1,4 +1,4 @@
-# Đề tài 02 - Hệ thống đăng ký học phần thời gian thực
+﻿# Đề tài 02 - Hệ thống đăng ký học phần thời gian thực
 
 ## 1. Giới thiệu
 
@@ -9,8 +9,7 @@ Hệ thống sử dụng REST API để giao tiếp với client,
 gRPC để giao tiếp giữa các service, RabbitMQ để phân phối
 sự kiện và Audit Worker để lưu lịch sử thay đổi.
 
-SignalR sẽ được sử dụng để cập nhật số chỗ còn lại
-theo thời gian thực trong giai đoạn tiếp theo.
+SignalR được sử dụng để cập nhật số chỗ còn lại theo thời gian thực.
 
 ## 2. Công nghệ sử dụng
 
@@ -21,8 +20,8 @@ theo thời gian thực trong giai đoạn tiếp theo.
 - gRPC và Protocol Buffers
 - RabbitMQ và RabbitMQ.Client
 - Worker Service
-- SignalR (dự kiến)
-- HTML, CSS, JavaScript (dự kiến)
+- SignalR
+- HTML, CSS, JavaScript
 - Docker và Docker Compose
 - Git và GitHub
 
@@ -34,10 +33,8 @@ theo thời gian thực trong giai đoạn tiếp theo.
 - Audit.Worker: Nhận sự kiện và lưu lịch sử đăng ký.
 - Registration.Contracts: Chứa DTO, hợp đồng gRPC,
   hợp đồng sự kiện và cấu hình topology RabbitMQ.
-- Notification.Service: Thông báo thời gian thực
-  (đang phát triển).
-- Registration.Web: Giao diện website
-  (đang phát triển).
+- Notification.Service: Nhận sự kiện RabbitMQ và gửi thông báo thời gian thực qua SignalR.
+- Registration.Web: Giao diện kiểm thử SignalR, chuẩn bị phát triển giao diện chính thức.
 
 ## 4. Kiến trúc hệ thống hiện tại
 
@@ -52,7 +49,8 @@ flowchart TD
     E --> G[Notification Queue]
     F --> H[Audit Worker]
     H --> D
-    G -.-> I[Notification Service - Planned]
+    G --> I[Notification Service]
+    I -->|SignalR| A
 ```
 
 ## 5. Chức năng đã hoàn thành
@@ -145,7 +143,7 @@ Audit Worker đóng vai trò Consumer, nhận thông điệp
 từ registration.audit.queue, lưu dữ liệu vào PostgreSQL
 và gửi ACK sau khi xử lý thành công.
 
-Notification Queue được chuẩn bị cho Notification Service.
+Notification Service nhận thông điệp từ registration.notification.queue, gửi thông báo qua SignalR và ACK sau khi xử lý thành công.
 
 ## 9. Cơ sở dữ liệu
 
@@ -305,18 +303,142 @@ http://localhost:15673
 - Tuần 1: Khởi tạo hệ thống và cơ sở dữ liệu - Hoàn thành.
 - Tuần 2: gRPC, đăng ký và hủy học phần - Hoàn thành.
 - Tuần 3: RabbitMQ và Audit Worker - Hoàn thành.
-- Tuần 4: SignalR và cập nhật thời gian thực.
+- Tuần 4: SignalR và cập nhật thời gian thực - Hoàn thành.
 - Tuần 5: Xây dựng Frontend.
 - Tuần 6: Docker hóa, phục hồi sự cố và kiểm thử hệ thống.
 - Tuần 7: Hoàn thiện báo cáo bài tập lớn.
 
 ## 13. Hướng phát triển tiếp theo
 
-- Xây dựng Notification Service.
-- Tích hợp SignalR.
-- Cập nhật số chỗ học phần theo thời gian thực.
 - Xây dựng giao diện website đăng ký học phần.
 - Hoàn thiện cơ chế phục hồi sự cố giữa các service.
 - Bổ sung Outbox để hạn chế mất sự kiện khi phát thất bại.
 - Hoàn thiện Dockerfile và Docker Compose
   cho toàn bộ hệ thống.
+
+## 14. Thông báo thời gian thực bằng SignalR
+
+### Notification Service
+
+Notification Service nhận sự kiện từ RabbitMQ
+và gửi thông báo đến các client thông qua SignalR.
+
+- Nhận sự kiện RegistrationCreated.
+- Nhận sự kiện RegistrationCancelled.
+- Phân phối thông báo theo nhóm học phần.
+- Cập nhật số chỗ còn lại mà không cần tải lại trang.
+- Sử dụng ACK/NACK khi xử lý thông điệp.
+- Tự động thử kết nối lại RabbitMQ khi xảy ra sự cố.
+- Hỗ trợ tự động phục hồi kết nối SignalR.
+
+### SignalR Hub
+
+Endpoint:
+
+http://localhost:8088/hubs/courses
+
+Các phương thức:
+
+| Phương thức   | Chức năng                       |
+| ------------- | ------------------------------- |
+| JoinCourse    | Tham gia nhóm theo dõi học phần |
+| LeaveCourse   | Rời nhóm theo dõi học phần      |
+| CourseUpdated | Sự kiện server gửi đến client   |
+
+Tên nhóm được xác định theo CourseId:
+
+- course-1
+- course-2
+- course-3
+
+### Luồng xử lý thông báo
+
+```mermaid
+flowchart TD
+    A[Registration API] --> B[RabbitMQ Topic Exchange]
+    B --> C[Audit Queue]
+    B --> D[Notification Queue]
+    C --> E[Audit Worker]
+    E --> F[(PostgreSQL)]
+    D --> G[Notification Consumer]
+    G --> H[SignalR Hub]
+    H --> I[Client A]
+    H --> J[Client B]
+```
+
+### Cấu hình mật khẩu RabbitMQ
+
+```powershell
+dotnet user-secrets set "RabbitMQ:Password" "YOUR_RABBITMQ_PASSWORD" --project src/Notification.Service
+```
+
+### Terminal 4 - Notification Service
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+
+dotnet run --project src/Notification.Service --no-build --no-launch-profile --urls "http://localhost:8088"
+```
+
+### Terminal 5 - Registration Web
+
+```powershell
+dotnet run --project src/Registration.Web --no-build --no-launch-profile --urls "http://localhost:8089"
+```
+
+### Các cổng bổ sung
+
+| Thành phần           | Cổng |
+| -------------------- | ---- |
+| Notification Service | 8088 |
+| Registration Web     | 8089 |
+
+### Giao diện kiểm thử
+
+http://localhost:8089/signalr-test.html
+
+Giao diện sử dụng HTML, CSS, JavaScript
+và thư viện SignalR Client.
+
+Thư viện SignalR Client được tải từ CDN,
+do đó trình duyệt cần kết nối Internet.
+
+### Kết quả kiểm thử
+
+| Nội dung                             | Kết quả    |
+| ------------------------------------ | ---------- |
+| Kết nối SignalR                      | Thành công |
+| Tham gia nhóm học phần               | Thành công |
+| Nhận sự kiện đăng ký                 | Thành công |
+| Nhận sự kiện hủy đăng ký             | Thành công |
+| Cập nhật số chỗ từ 40 xuống 39       | Thành công |
+| Cập nhật số chỗ từ 39 lên 40 qua API | Thành công |
+| Phân phối thông báo theo nhóm        | Thành công |
+| Tự động phục hồi kết nối SignalR     | Thành công |
+| Tự động tham gia lại nhóm            | Thành công |
+| Nhận thông báo sau khi phục hồi      | Thành công |
+| Build Release toàn bộ 6 project      | Thành công |
+
+### Kiểm thử phục hồi kết nối
+
+Khi Notification Service ngừng hoạt động,
+client phát hiện mất kết nối và tự động thử
+kết nối lại sau mỗi 5 giây.
+
+Sau khi service hoạt động trở lại,
+client tự động tham gia lại nhóm học phần
+và tiếp tục nhận thông báo mới.
+
+Trong lần kiểm thử, thời gian từ lúc phát hiện
+mất kết nối đến lúc tham gia lại nhóm là 11 giây.
+
+### Hạn chế hiện tại
+
+- Giao diện hiện tại phục vụ kiểm thử SignalR.
+- Chưa đồng bộ lại dữ liệu bị bỏ lỡ khi mất kết nối.
+- SignalR không bảo đảm lưu trữ thông báo cho client offline.
+- Chưa triển khai Outbox để bảo đảm phát sự kiện.
+- Chưa Docker hóa toàn bộ các service.
+
+Các nội dung trên sẽ tiếp tục được hoàn thiện
+trong những giai đoạn phát triển tiếp theo.
