@@ -2,115 +2,238 @@
 
 ## 1. Giới thiệu
 
-Hệ thống đăng ký học phần phân tán cho phép sinh viên
-tra cứu, đăng ký và hủy đăng ký học phần.
+Hệ thống đăng ký học phần thời gian thực được xây dựng
+theo kiến trúc ứng dụng phân tán, hỗ trợ sinh viên tra cứu,
+đăng ký và hủy đăng ký học phần.
 
-Hệ thống sử dụng REST API để giao tiếp với client,
-gRPC để giao tiếp giữa các service, RabbitMQ để phân phối
-sự kiện và Audit Worker để lưu lịch sử thay đổi.
-
-SignalR được sử dụng để cập nhật số chỗ còn lại theo thời gian thực.
+Hệ thống sử dụng REST API, gRPC, RabbitMQ và SignalR
+để giao tiếp giữa các thành phần, xử lý sự kiện bất đồng bộ
+và cập nhật dữ liệu theo thời gian thực.
 
 ## 2. Công nghệ sử dụng
 
-- C# và .NET 10
-- ASP.NET Core Minimal API
+- C# / .NET 10
+- ASP.NET Core Web API
 - Entity Framework Core
 - PostgreSQL
-- gRPC và Protocol Buffers
-- RabbitMQ và RabbitMQ.Client
-- Worker Service
+- gRPC
+- RabbitMQ
 - SignalR
+- JWT Authentication
 - HTML, CSS, JavaScript
 - Docker và Docker Compose
 - Git và GitHub
 
-## 3. Cấu trúc hệ thống
+## 3. Cấu trúc dự án
 
-- Registration.Api: Xử lý REST API, đăng ký, hủy đăng ký
-  và phát sự kiện RabbitMQ.
-- CourseCapacity.Service: Quản lý sức chứa qua gRPC.
-- Audit.Worker: Nhận sự kiện và lưu lịch sử đăng ký.
-- Registration.Contracts: Chứa DTO, hợp đồng gRPC,
-  hợp đồng sự kiện và cấu hình topology RabbitMQ.
-- Notification.Service: Nhận sự kiện RabbitMQ và gửi thông báo thời gian thực qua SignalR.
-- Registration.Web: Giao diện kiểm thử SignalR, chuẩn bị phát triển giao diện chính thức.
+```text
+CourseRegistration/
+├── src/
+│   ├── Registration.Api/
+│   ├── CourseCapacity.Service/
+│   ├── Notification.Service/
+│   ├── Audit.Worker/
+│   ├── Registration.Contracts/
+│   └── Registration.Web/
+├── database/
+│   └── audit.sql
+├── docker-compose.yml
+├── .env.example
+└── README.md
+```
 
-## 4. Kiến trúc hệ thống hiện tại
+## 4. Kiến trúc hệ thống
 
 ```mermaid
 flowchart TD
-    A[Student Client] -->|REST API| B[Registration API]
-    B -->|gRPC| C[Course Capacity Service]
-    B --> D[(PostgreSQL)]
-    C --> D
-    B -->|Publish Event| E[RabbitMQ Topic Exchange]
-    E --> F[Audit Queue]
-    E --> G[Notification Queue]
-    F --> H[Audit Worker]
-    H --> D
-    G --> I[Notification Service]
-    I -->|SignalR| A
+    A[Admin / Student] --> B[Registration Web]
+    B -->|REST API + JWT| C[Registration API]
+    C -->|gRPC| D[Course Capacity Service]
+    C --> E[(PostgreSQL)]
+    D --> E
+    C -->|Publish Event| F[RabbitMQ]
+    F --> G[Audit Worker]
+    F --> H[Notification Service]
+    G --> E
+    H -->|SignalR| B
+    H -->|Validate Account| C
 ```
 
-## 5. Chức năng đã hoàn thành
+### Registration API
 
-### Khởi tạo hệ thống
+- Xác thực và phân quyền người dùng.
+- Quản lý học phần và sinh viên.
+- Tiếp nhận yêu cầu đăng ký và hủy học phần.
+- Gọi gRPC để xử lý sức chứa.
+- Phát sự kiện qua RabbitMQ.
+- Cung cấp dữ liệu thống kê và lịch sử Audit.
 
-- Khởi tạo Solution và 6 project.
-- Thiết lập Project Reference.
-- Khởi tạo PostgreSQL bằng Docker.
-- Xây dựng Model, DbContext và Migration.
-- Khởi tạo dữ liệu sinh viên và học phần mẫu.
+### Course Capacity Service
 
-### Đăng ký học phần
+- Cung cấp dịch vụ gRPC.
+- Kiểm tra sức chứa học phần.
+- Cập nhật số lượng đăng ký.
+- Hỗ trợ kiểm soát đăng ký đồng thời.
+- Ngăn đăng ký vượt quá sức chứa.
 
-- Tra cứu danh sách và chi tiết học phần.
-- Kiểm tra sức chứa thông qua gRPC.
-- Đăng ký và hủy đăng ký học phần.
-- Ngăn đăng ký trùng.
-- Ngăn đăng ký vượt sức chứa.
-- Trả lại chỗ khi hủy đăng ký.
-- Ngăn hủy đăng ký nhiều lần.
-- Tra cứu học phần đã đăng ký của sinh viên.
+### Notification Service
 
-### Xử lý bất đồng bộ
+- Tiêu thụ sự kiện từ RabbitMQ.
+- Cung cấp SignalR Hub.
+- Cập nhật số chỗ theo thời gian thực.
+- Gửi thông báo riêng cho sinh viên.
+- Kiểm tra JWT và trạng thái tài khoản khi kết nối.
 
-- Khởi tạo RabbitMQ bằng Docker Compose.
-- Xây dựng Event Publisher.
-- Khai báo Topic Exchange và hai Queue độc lập.
-- Phát sự kiện RegistrationCreated.
-- Phát sự kiện RegistrationCancelled.
-- Phân phối cùng sự kiện đến nhiều Queue.
-- Xây dựng Audit Worker.
-- Giải mã và kiểm tra thông điệp JSON.
-- Lưu lịch sử sự kiện vào bảng AuditLogs.
-- Xác nhận thông điệp bằng ACK/NACK.
-- Ngăn lưu trùng sự kiện theo EventId.
-- Tiếp tục xử lý thông điệp sau khi Worker
-  được khởi động lại.
+### Audit Worker
+
+- Tiêu thụ sự kiện đăng ký và hủy đăng ký.
+- Lưu lịch sử xử lý vào PostgreSQL.
+- Chống ghi trùng sự kiện bằng EventId.
+- ACK sau khi xử lý thành công.
+
+### Registration Web
+
+- Giao diện đăng nhập.
+- Giao diện quản trị viên.
+- Giao diện sinh viên.
+- Giao tiếp với REST API.
+- Nhận thông báo qua SignalR.
+
+### Registration Contracts
+
+Chứa các DTO, hợp đồng gRPC, cấu trúc sự kiện
+và cấu hình RabbitMQ dùng chung giữa các service.
+
+## 5. Chức năng hệ thống
+
+### 5.1. Xác thực và phân quyền
+
+- Đăng nhập bằng tài khoản và mật khẩu.
+- Mật khẩu được lưu dưới dạng hash.
+- Xác thực bằng JWT.
+- Phân quyền Admin và Student.
+- Kiểm tra trạng thái tài khoản.
+- Ngăn truy cập trái phép vào API quản trị.
+
+### 5.2. Chức năng quản trị viên
+
+- Xem thống kê tổng quan.
+- Xem danh sách học phần.
+- Thêm học phần.
+- Cập nhật thông tin học phần.
+- Thay đổi sức chứa thông qua gRPC.
+- Xem danh sách sinh viên.
+- Thêm và cập nhật sinh viên.
+- Khóa và mở khóa tài khoản sinh viên.
+- Xem danh sách đăng ký học phần.
+- Xem lịch sử Audit.
+
+### 5.3. Chức năng sinh viên
+
+- Xem thông tin tổng quan.
+- Tra cứu và tìm kiếm học phần.
+- Xem số chỗ còn lại.
+- Đăng ký học phần.
+- Hủy đăng ký học phần.
+- Xem danh sách học phần đã đăng ký.
+- Xem tổng số tín chỉ.
+- Nhận thông báo cá nhân.
+- Đánh dấu thông báo đã đọc.
+- Xem thông tin cá nhân.
+- Đăng xuất.
+
+### 5.4. Xử lý nghiệp vụ
+
+- Ngăn đăng ký trùng học phần.
+- Ngăn đăng ký khi học phần hết chỗ.
+- Trả lại chỗ trống khi hủy đăng ký.
+- Kiểm soát sức chứa học phần.
+- Không cho giảm sức chứa xuống thấp hơn
+  số lượng sinh viên đã đăng ký.
+- Phát sự kiện đăng ký và hủy đăng ký.
+
+### 5.5. Xử lý bất đồng bộ
+
+- Sử dụng RabbitMQ Topic Exchange.
+- Notification Service nhận sự kiện thông báo.
+- Audit Worker nhận sự kiện ghi lịch sử.
+- Sử dụng cơ chế ACK và NACK.
+- Hỗ trợ xử lý lại sự kiện khi gặp lỗi phù hợp.
+- Chống ghi trùng dữ liệu Audit bằng EventId.
+
+### 5.6. Cập nhật thời gian thực
+
+- Tự động kết nối SignalR.
+- Theo dõi các nhóm học phần.
+- Cập nhật số chỗ khi có sinh viên đăng ký hoặc hủy.
+- Gửi thông báo riêng đến từng sinh viên.
+- Tự động kết nối lại khi mất kết nối.
+- Tham gia lại nhóm học phần sau khi kết nối lại.
 
 ## 6. REST API
 
-| Method | Endpoint                            | Chức năng                  |
-| ------ | ----------------------------------- | -------------------------- |
-| GET    | /                                   | Kiểm tra API               |
-| GET    | /courses                            | Danh sách học phần         |
-| GET    | /courses/{id}                       | Chi tiết học phần          |
-| GET    | /courses/{id}/capacity              | Kiểm tra sức chứa qua gRPC |
-| POST   | /registrations                      | Đăng ký học phần           |
-| DELETE | /registrations/{id}                 | Hủy đăng ký                |
-| GET    | /students/{studentId}/registrations | Học phần đã đăng ký        |
+### Xác thực
 
-## 7. Các phương thức gRPC
+| Method | Endpoint    | Chức năng           |
+| ------ | ----------- | ------------------- |
+| POST   | /auth/login | Đăng nhập           |
+| GET    | /auth/me    | Thông tin tài khoản |
 
-- CheckCapacity: Kiểm tra số chỗ còn lại.
-- ReserveSeat: Giữ một chỗ đăng ký.
-- ReleaseSeat: Trả lại một chỗ.
+### Học phần và đăng ký
+
+| Method | Endpoint                     | Chức năng                       |
+| ------ | ---------------------------- | ------------------------------- |
+| GET    | /courses                     | Danh sách học phần              |
+| GET    | /courses/{id}                | Chi tiết học phần               |
+| POST   | /registrations               | Đăng ký học phần                |
+| DELETE | /registrations/{id}          | Hủy đăng ký                     |
+| GET    | /students/{id}/registrations | Danh sách đăng ký của sinh viên |
+
+### Quản lý học phần
+
+| Method | Endpoint                     | Chức năng          |
+| ------ | ---------------------------- | ------------------ |
+| GET    | /admin/courses               | Danh sách học phần |
+| POST   | /admin/courses               | Thêm học phần      |
+| PUT    | /admin/courses/{id}          | Cập nhật học phần  |
+| PUT    | /admin/courses/{id}/capacity | Cập nhật sức chứa  |
+
+### Quản lý sinh viên
+
+| Method | Endpoint                    | Chức năng                   |
+| ------ | --------------------------- | --------------------------- |
+| GET    | /admin/students             | Danh sách sinh viên         |
+| POST   | /admin/students             | Thêm sinh viên              |
+| PUT    | /admin/students/{id}        | Cập nhật sinh viên          |
+| PUT    | /admin/students/{id}/status | Khóa hoặc mở khóa tài khoản |
+
+### Thống kê và lịch sử
+
+| Method | Endpoint                  | Chức năng          |
+| ------ | ------------------------- | ------------------ |
+| GET    | /admin/statistics         | Thống kê tổng quan |
+| GET    | /admin/statistics/courses | Thống kê học phần  |
+| GET    | /admin/registrations      | Danh sách đăng ký  |
+| GET    | /admin/audit-logs         | Lịch sử Audit      |
+
+## 7. Giao tiếp gRPC
 
 Hợp đồng gRPC được định nghĩa tại:
 
 src/Registration.Contracts/Protos/capacity.proto
+
+Registration API sử dụng gRPC để giao tiếp
+với Course Capacity Service.
+
+Các nghiệp vụ chính:
+
+- Kiểm tra khả năng đăng ký học phần.
+- Cập nhật số lượng đăng ký.
+- Hoàn trả chỗ khi hủy đăng ký.
+- Cập nhật sức chứa học phần.
+
+Phương thức UpdateCapacity hỗ trợ quản trị viên
+thay đổi sức chứa và kiểm tra các ràng buộc nghiệp vụ.
 
 ## 8. Cấu hình RabbitMQ
 
@@ -118,12 +241,11 @@ src/Registration.Contracts/Protos/capacity.proto
 
 - Name: registration.events
 - Type: topic
-- Durable: true
 
 ### Queue
 
-- registration.audit.queue
 - registration.notification.queue
+- registration.audit.queue
 
 ### Routing Key
 
@@ -134,311 +256,352 @@ src/Registration.Contracts/Protos/capacity.proto
 
 - registration.\*
 
-Registration API đóng vai trò Producer.
+### Cấu trúc sự kiện
 
-RabbitMQ định tuyến thông điệp từ Exchange
-đến hai Queue độc lập.
+RegistrationEvent bao gồm:
 
-Audit Worker đóng vai trò Consumer, nhận thông điệp
-từ registration.audit.queue, lưu dữ liệu vào PostgreSQL
-và gửi ACK sau khi xử lý thành công.
+- EventId
+- EventType
+- RegistrationId
+- StudentId
+- CourseId
+- RemainingSeats
+- OccurredAt
 
-Notification Service nhận thông điệp từ registration.notification.queue, gửi thông báo qua SignalR và ACK sau khi xử lý thành công.
+### Luồng xử lý
 
-## 9. Cơ sở dữ liệu
+1. Sinh viên gửi yêu cầu đăng ký hoặc hủy.
+2. Registration API xử lý nghiệp vụ.
+3. Registration API phát sự kiện lên RabbitMQ.
+4. Audit Worker nhận và lưu lịch sử.
+5. Notification Service nhận sự kiện.
+6. Notification Service gửi dữ liệu qua SignalR.
+7. Consumer ACK sau khi xử lý thành công.
 
-Các bảng dữ liệu chính:
+## 9. SignalR
 
-- Students: Thông tin sinh viên.
-- Courses: Thông tin lớp học phần và sức chứa.
-- Registrations: Thông tin đăng ký học phần.
-- AuditLogs: Lịch sử sự kiện đăng ký và hủy đăng ký.
+### Hub
 
-Bảng AuditLogs sử dụng ràng buộc UNIQUE trên EventId
-để tránh lưu trùng sự kiện.
+- Service: Notification.Service
+- URL: http://localhost:8088/hubs/courses
 
-## 10. Hướng dẫn cài đặt và chạy hệ thống
+### Nhóm học phần
 
-### Yêu cầu môi trường
+course-{courseId}
+
+Client sử dụng JoinCourse và LeaveCourse
+để tham gia hoặc rời nhóm học phần.
+
+### Nhóm sinh viên
+
+student-{studentId}
+
+Sinh viên được tự động đưa vào nhóm cá nhân
+dựa trên StudentId trong JWT đã xác thực.
+
+### Sự kiện
+
+- CourseUpdated: cập nhật số chỗ học phần.
+- RegistrationNotification: thông báo cá nhân.
+
+### Bảo mật
+
+- Xác thực chữ ký và thời hạn JWT.
+- Kiểm tra Issuer và Audience.
+- Yêu cầu vai trò Student.
+- Kiểm tra StudentId trong token.
+- Gọi Registration API để xác minh tài khoản.
+- Từ chối kết nối mới của tài khoản bị khóa.
+- Đóng kết nối khi JWT hết hạn.
+- Cấu hình CORS cho Registration Web.
+
+## 10. Cơ sở dữ liệu
+
+Hệ quản trị cơ sở dữ liệu: PostgreSQL.
+
+Tên cơ sở dữ liệu: registration_db.
+
+Các bảng chính:
+
+- Courses: thông tin học phần.
+- Students: thông tin sinh viên.
+- Registrations: thông tin đăng ký.
+- Users: tài khoản và phân quyền.
+- AuditLogs: lịch sử xử lý sự kiện.
+- \_\_EFMigrationsHistory: lịch sử migration.
+
+## 11. Hướng dẫn cài đặt
+
+### 11.1. Yêu cầu môi trường
 
 - .NET SDK 10
 - Docker Desktop
+- Docker Compose
 - Git
-- Entity Framework Core CLI 10
+- Trình duyệt web
+- Công cụ dotnet-ef
 
-Nếu chưa có EF Core CLI:
+### 11.2. Khởi tạo PostgreSQL và RabbitMQ
 
-```powershell
-dotnet tool install --global dotnet-ef --version 10.0.0
-```
-
-### Khởi tạo PostgreSQL và RabbitMQ
-
-Nếu chưa có file .env, sao chép từ file mẫu:
+Sao chép file cấu hình mẫu:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Cập nhật mật khẩu trong file .env.
+Cập nhật các thông tin cấu hình trong file .env.
 
-Khởi chạy các container:
+Khởi động các container:
 
 ```powershell
 docker compose up -d
 docker compose ps
 ```
 
-Đảm bảo PostgreSQL và RabbitMQ đã hoạt động.
+### 11.3. Cấu hình kết nối cơ sở dữ liệu
 
-### Cấu hình kết nối PostgreSQL
+Cấu hình ConnectionStrings:DefaultConnection
+cho các service sử dụng PostgreSQL.
 
-Thay YOUR_PASSWORD bằng mật khẩu PostgreSQL
-được thiết lập trong file .env.
+Thông tin kết nối mặc định:
+
+- Host: 127.0.0.1
+- Port: 5434
+- Database: registration_db
+- Username: registration_user
+
+Mật khẩu phải phù hợp với cấu hình Docker Compose.
+
+Sử dụng User Secrets hoặc biến môi trường
+để lưu thông tin nhạy cảm.
+
+### 11.4. Cấu hình RabbitMQ
+
+- HostName: 127.0.0.1
+- Port: 5673
+- UserName: registration_admin
+- VirtualHost: /
+
+Cấu hình mật khẩu RabbitMQ cho Registration API,
+Audit Worker và Notification Service.
+
+### 11.5. Cấu hình JWT
+
+JWT được sử dụng chung giữa Registration API
+và Notification Service.
+
+Tạo khóa bí mật:
 
 ```powershell
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5434;Database=registration_db;Username=registration_user;Password=YOUR_PASSWORD" --project src/Registration.Api
-
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5434;Database=registration_db;Username=registration_user;Password=YOUR_PASSWORD" --project src/CourseCapacity.Service
-
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5434;Database=registration_db;Username=registration_user;Password=YOUR_PASSWORD" --project src/Audit.Worker
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$rng.Dispose()
+$jwtKey = [Convert]::ToBase64String($bytes)
 ```
 
-### Cấu hình RabbitMQ
-
-Thay YOUR_RABBITMQ_PASSWORD bằng mật khẩu RabbitMQ
-được thiết lập trong file .env.
+Lưu khóa JWT:
 
 ```powershell
-dotnet user-secrets set "RabbitMQ:Password" "YOUR_RABBITMQ_PASSWORD" --project src/Registration.Api
+dotnet user-secrets set "Jwt:Key" "$jwtKey" --project src/Registration.Api
 
-dotnet user-secrets set "RabbitMQ:Password" "YOUR_RABBITMQ_PASSWORD" --project src/Audit.Worker
+dotnet user-secrets set "Jwt:Key" "$jwtKey" --project src/Notification.Service
+
+Remove-Variable jwtKey
 ```
 
-### Khởi tạo cơ sở dữ liệu
+Cấu hình Issuer và Audience:
 
 ```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet user-secrets set "Jwt:Issuer" "CourseRegistration" --project src/Registration.Api
+
+dotnet user-secrets set "Jwt:Audience" "CourseRegistrationClient" --project src/Registration.Api
+
+dotnet user-secrets set "Jwt:Issuer" "CourseRegistration" --project src/Notification.Service
+
+dotnet user-secrets set "Jwt:Audience" "CourseRegistrationClient" --project src/Notification.Service
+```
+
+### 11.6. Cấu hình tài khoản mẫu
+
+Thiết lập mật khẩu khởi tạo:
+
+```powershell
+dotnet user-secrets set "SeedUsers:AdminPassword" "<ADMIN_PASSWORD>" --project src/Registration.Api
+
+dotnet user-secrets set "SeedUsers:StudentPassword" "<STUDENT_PASSWORD>" --project src/Registration.Api
+```
+
+Thay các giá trị mẫu bằng mật khẩu phù hợp.
+
+Tài khoản quản trị mẫu: admin.
+
+Tài khoản sinh viên mẫu: sv001, sv002 và các
+tài khoản được tạo từ dữ liệu sinh viên.
+
+Không lưu mật khẩu thật hoặc JWT Key lên GitHub.
+
+### 11.7. Khởi tạo cơ sở dữ liệu
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT="Development"
 
 dotnet ef database update --project src/Registration.Api
 ```
 
-### Thêm dữ liệu mẫu
+Khởi tạo dữ liệu mẫu theo cơ chế seeding của dự án.
+
+Tạo bảng AuditLogs:
 
 ```powershell
-docker cp database/seed.sql course-registration-db:/tmp/seed.sql
-
-docker exec course-registration-db psql -U registration_user -d registration_db -v ON_ERROR_STOP=1 -f /tmp/seed.sql
+Get-Content database/audit.sql -Raw |
+docker exec -i course-registration-db psql -U registration_user -d registration_db
 ```
 
-### Tạo bảng AuditLogs
+### 11.8. Build hệ thống
 
 ```powershell
-docker cp database/audit.sql course-registration-db:/tmp/audit.sql
-
-docker exec course-registration-db psql -U registration_user -d registration_db -v ON_ERROR_STOP=1 -f /tmp/audit.sql
-```
-
-### Build hệ thống
-
-```powershell
+dotnet restore
 dotnet build
 ```
+
+## 12. Hướng dẫn chạy hệ thống
+
+Mở các terminal riêng tại thư mục dự án.
 
 ### Terminal 1 - Course Capacity Service
 
 ```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"
+$env:ASPNETCORE_ENVIRONMENT="Development"
 
-dotnet run --project src/CourseCapacity.Service --no-build --no-launch-profile --urls "http://localhost:8087"
+dotnet run --project src/CourseCapacity.Service --no-launch-profile --urls "http://localhost:8087"
 ```
 
 ### Terminal 2 - Registration API
 
 ```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"
+$env:ASPNETCORE_ENVIRONMENT="Development"
 
-dotnet run --project src/Registration.Api --no-build --no-launch-profile --urls "http://localhost:8086"
+dotnet run --project src/Registration.Api --no-launch-profile --urls "http://localhost:8086"
 ```
 
 ### Terminal 3 - Audit Worker
 
 ```powershell
-$env:DOTNET_ENVIRONMENT = "Development"
+$env:DOTNET_ENVIRONMENT="Development"
 
-dotnet run --project src/Audit.Worker --no-build --no-launch-profile
-```
-
-### Các cổng sử dụng
-
-| Thành phần              | Cổng  |
-| ----------------------- | ----- |
-| PostgreSQL              | 5434  |
-| Registration API        | 8086  |
-| Course Capacity Service | 8087  |
-| RabbitMQ AMQP           | 5673  |
-| RabbitMQ Management     | 15673 |
-
-RabbitMQ Management:
-
-http://localhost:15673
-
-## 11. Kết quả kiểm thử
-
-- Tra cứu danh sách và chi tiết học phần.
-- Giao tiếp gRPC giữa các service.
-- Đăng ký học phần thành công.
-- Từ chối đăng ký trùng.
-- Từ chối đăng ký khi lớp hết chỗ.
-- Đăng ký đồng thời không vượt sức chứa.
-- Hủy đăng ký và trả lại số chỗ.
-- Phát sự kiện đăng ký và hủy đăng ký.
-- Phân phối sự kiện đến hai Queue độc lập.
-- Audit Worker nhận và lưu lịch sử sự kiện.
-- Kiểm tra dữ liệu AuditLogs không có EventId trùng.
-- Build Release thành công.
-
-## 12. Tiến độ phát triển
-
-- Tuần 1: Khởi tạo hệ thống và cơ sở dữ liệu - Hoàn thành.
-- Tuần 2: gRPC, đăng ký và hủy học phần - Hoàn thành.
-- Tuần 3: RabbitMQ và Audit Worker - Hoàn thành.
-- Tuần 4: SignalR và cập nhật thời gian thực - Hoàn thành.
-- Tuần 5: Xây dựng Frontend.
-- Tuần 6: Docker hóa, phục hồi sự cố và kiểm thử hệ thống.
-- Tuần 7: Hoàn thiện báo cáo bài tập lớn.
-
-## 13. Hướng phát triển tiếp theo
-
-- Xây dựng giao diện website đăng ký học phần.
-- Hoàn thiện cơ chế phục hồi sự cố giữa các service.
-- Bổ sung Outbox để hạn chế mất sự kiện khi phát thất bại.
-- Hoàn thiện Dockerfile và Docker Compose
-  cho toàn bộ hệ thống.
-
-## 14. Thông báo thời gian thực bằng SignalR
-
-### Notification Service
-
-Notification Service nhận sự kiện từ RabbitMQ
-và gửi thông báo đến các client thông qua SignalR.
-
-- Nhận sự kiện RegistrationCreated.
-- Nhận sự kiện RegistrationCancelled.
-- Phân phối thông báo theo nhóm học phần.
-- Cập nhật số chỗ còn lại mà không cần tải lại trang.
-- Sử dụng ACK/NACK khi xử lý thông điệp.
-- Tự động thử kết nối lại RabbitMQ khi xảy ra sự cố.
-- Hỗ trợ tự động phục hồi kết nối SignalR.
-
-### SignalR Hub
-
-Endpoint:
-
-http://localhost:8088/hubs/courses
-
-Các phương thức:
-
-| Phương thức   | Chức năng                       |
-| ------------- | ------------------------------- |
-| JoinCourse    | Tham gia nhóm theo dõi học phần |
-| LeaveCourse   | Rời nhóm theo dõi học phần      |
-| CourseUpdated | Sự kiện server gửi đến client   |
-
-Tên nhóm được xác định theo CourseId:
-
-- course-1
-- course-2
-- course-3
-
-### Luồng xử lý thông báo
-
-```mermaid
-flowchart TD
-    A[Registration API] --> B[RabbitMQ Topic Exchange]
-    B --> C[Audit Queue]
-    B --> D[Notification Queue]
-    C --> E[Audit Worker]
-    E --> F[(PostgreSQL)]
-    D --> G[Notification Consumer]
-    G --> H[SignalR Hub]
-    H --> I[Client A]
-    H --> J[Client B]
-```
-
-### Cấu hình mật khẩu RabbitMQ
-
-```powershell
-dotnet user-secrets set "RabbitMQ:Password" "YOUR_RABBITMQ_PASSWORD" --project src/Notification.Service
+dotnet run --project src/Audit.Worker
 ```
 
 ### Terminal 4 - Notification Service
 
 ```powershell
-$env:ASPNETCORE_ENVIRONMENT = "Development"
+$env:ASPNETCORE_ENVIRONMENT="Development"
 
-dotnet run --project src/Notification.Service --no-build --no-launch-profile --urls "http://localhost:8088"
+dotnet run --project src/Notification.Service --no-launch-profile --urls "http://localhost:8088"
 ```
 
 ### Terminal 5 - Registration Web
 
 ```powershell
-dotnet run --project src/Registration.Web --no-build --no-launch-profile --urls "http://localhost:8089"
+dotnet run --project src/Registration.Web --no-launch-profile --urls "http://localhost:8089"
 ```
 
-### Các cổng bổ sung
+Truy cập hệ thống tại:
 
-| Thành phần           | Cổng |
-| -------------------- | ---- |
-| Notification Service | 8088 |
-| Registration Web     | 8089 |
+http://localhost:8089
 
-### Giao diện kiểm thử
+## 13. Các cổng sử dụng
 
-http://localhost:8089/signalr-test.html
+| Thành phần              | Cổng  |
+| ----------------------- | ----- |
+| Registration API        | 8086  |
+| Course Capacity Service | 8087  |
+| Notification Service    | 8088  |
+| Registration Web        | 8089  |
+| PostgreSQL              | 5434  |
+| RabbitMQ                | 5673  |
+| RabbitMQ Management     | 15673 |
 
-Giao diện sử dụng HTML, CSS, JavaScript
-và thư viện SignalR Client.
+## 14. Giao diện hệ thống
 
-Thư viện SignalR Client được tải từ CDN,
-do đó trình duyệt cần kết nối Internet.
+Giao diện được xây dựng bằng HTML, CSS và JavaScript,
+sử dụng tông màu trắng và xanh dương.
 
-### Kết quả kiểm thử
+### Giao diện Admin
 
-| Nội dung                             | Kết quả    |
-| ------------------------------------ | ---------- |
-| Kết nối SignalR                      | Thành công |
-| Tham gia nhóm học phần               | Thành công |
-| Nhận sự kiện đăng ký                 | Thành công |
-| Nhận sự kiện hủy đăng ký             | Thành công |
-| Cập nhật số chỗ từ 40 xuống 39       | Thành công |
-| Cập nhật số chỗ từ 39 lên 40 qua API | Thành công |
-| Phân phối thông báo theo nhóm        | Thành công |
-| Tự động phục hồi kết nối SignalR     | Thành công |
-| Tự động tham gia lại nhóm            | Thành công |
-| Nhận thông báo sau khi phục hồi      | Thành công |
-| Build Release toàn bộ 6 project      | Thành công |
+- Tổng quan thống kê.
+- Quản lý học phần.
+- Quản lý sinh viên.
+- Danh sách đăng ký.
+- Lịch sử Audit.
 
-### Kiểm thử phục hồi kết nối
+### Giao diện Student
 
-Khi Notification Service ngừng hoạt động,
-client phát hiện mất kết nối và tự động thử
-kết nối lại sau mỗi 5 giây.
+- Tổng quan.
+- Đăng ký học phần.
+- Học phần của tôi.
+- Thông báo.
+- Thông tin cá nhân.
 
-Sau khi service hoạt động trở lại,
-client tự động tham gia lại nhóm học phần
-và tiếp tục nhận thông báo mới.
+Các thao tác thêm học phần, đăng ký và hủy đăng ký
+sử dụng biểu mẫu hoặc hộp thoại xác nhận phù hợp.
 
-Trong lần kiểm thử, thời gian từ lúc phát hiện
-mất kết nối đến lúc tham gia lại nhóm là 11 giây.
+## 15. Kiểm thử hệ thống
 
-### Hạn chế hiện tại
+Các kịch bản kiểm thử:
 
-- Giao diện hiện tại phục vụ kiểm thử SignalR.
-- Chưa đồng bộ lại dữ liệu bị bỏ lỡ khi mất kết nối.
-- SignalR không bảo đảm lưu trữ thông báo cho client offline.
-- Chưa triển khai Outbox để bảo đảm phát sự kiện.
-- Chưa Docker hóa toàn bộ các service.
+- Đăng nhập đúng và sai thông tin.
+- Kiểm tra quyền Admin và Student.
+- Đăng ký học phần thành công.
+- Từ chối đăng ký trùng.
+- Từ chối đăng ký lớp hết chỗ.
+- Hủy đăng ký và hoàn trả chỗ.
+- Thay đổi sức chứa học phần.
+- Khóa và mở khóa tài khoản.
+- Ghi lịch sử Audit.
+- Cập nhật số chỗ trên hai trình duyệt.
+- Gửi thông báo riêng cho sinh viên.
+- Tự động kết nối lại SignalR.
+- Từ chối kết nối SignalR khi tài khoản bị khóa.
 
-Các nội dung trên sẽ tiếp tục được hoàn thiện
-trong những giai đoạn phát triển tiếp theo.
+Kiểm tra RabbitMQ:
+
+```powershell
+docker exec course-registration-rabbitmq rabbitmqctl list_queues name messages_ready messages_unacknowledged consumers
+```
+
+## 16. Tiến độ phát triển
+
+| Giai đoạn | Nội dung                                      | Trạng thái |
+| --------- | --------------------------------------------- | ---------- |
+| Tuần 1    | Khởi tạo hệ thống, cơ sở dữ liệu và REST API  | Hoàn thành |
+| Tuần 2    | gRPC và xử lý đăng ký học phần                | Hoàn thành |
+| Tuần 3    | RabbitMQ và Audit Worker                      | Hoàn thành |
+| Tuần 4    | Notification Service và SignalR               | Hoàn thành |
+| Tuần 5    | JWT, phân quyền và giao diện quản lý          | Hoàn thành |
+| Tuần 6    | Docker hóa toàn hệ thống và kiểm thử tích hợp | Kế hoạch   |
+| Tuần 7    | Hoàn thiện báo cáo                            | Kế hoạch   |
+
+## 17. Hạn chế hiện tại
+
+- Các ứng dụng .NET đang chạy riêng biệt.
+- Docker Compose hiện phục vụ cơ sở dữ liệu và RabbitMQ.
+- Thông báo cá nhân được lưu trong sessionStorage.
+- Chưa lưu thông báo cá nhân lâu dài trong cơ sở dữ liệu.
+- Chưa hỗ trợ nhận lại thông báo bị bỏ lỡ khi ngoại tuyến.
+- Kết nối SignalR đang hoạt động chưa bị thu hồi ngay
+  khi tài khoản bị khóa.
+- Thư viện SignalR phía trình duyệt được tải qua CDN.
+- Cần tiếp tục kiểm thử khả năng phục hồi và chịu tải.
+
+## 18. Hướng phát triển tiếp theo
+
+- Xây dựng Dockerfile cho các ứng dụng.
+- Triển khai toàn bộ hệ thống bằng Docker Compose.
+- Cấu hình mạng nội bộ giữa các container.
+- Cấu hình biến môi trường và thông tin bí mật.
+- Bổ sung health check.
+- Kiểm thử đăng ký đồng thời.
+- Kiểm thử khả năng phục hồi khi service gặp lỗi.
+- Hoàn thiện tài liệu và báo cáo đồ án.

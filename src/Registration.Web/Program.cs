@@ -2,10 +2,15 @@ var builder = WebApplication.CreateBuilder(args);
 
 var app = builder.Build();
 
-// Cho phep truy cap cac file trong wwwroot
+// Cho phep truy cap giao dien trong wwwroot
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-app.MapGet("/", () => "Registration Web - Running");
+// Kiem tra trang thai Web
+app.MapGet("/health", () => Results.Ok(new
+{
+    service = "Registration.Web",
+    status = "Healthy"
+}));
 
 app.Run();

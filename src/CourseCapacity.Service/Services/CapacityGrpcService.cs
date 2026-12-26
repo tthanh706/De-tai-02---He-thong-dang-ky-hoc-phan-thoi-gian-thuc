@@ -116,6 +116,56 @@ public class CapacityGrpcService
             "Tra cho thanh cong");
     }
 
+    // Cap nhat suc chua lop hoc phan
+public override async Task<CapacityResponse> UpdateCapacity(
+    UpdateCapacityRequest request,
+    ServerCallContext context)
+{
+    if (request.CourseId <= 0 || request.NewCapacity <= 0)
+    {
+        throw new RpcException(new Status(
+            StatusCode.InvalidArgument,
+            "Suc chua khong hop le"));
+    }
+
+    var affectedRows = await _db.Courses
+        .Where(c => c.Id == request.CourseId &&
+                    c.RegisteredCount <= request.NewCapacity)
+        .ExecuteUpdateAsync(setters => setters
+            .SetProperty(
+                c => c.Capacity,
+                request.NewCapacity),
+            context.CancellationToken);
+
+    if (affectedRows == 0)
+    {
+        var exists = await _db.Courses.AnyAsync(
+            c => c.Id == request.CourseId,
+            context.CancellationToken);
+
+        if (!exists)
+        {
+            throw new RpcException(new Status(
+                StatusCode.NotFound,
+                "Khong tim thay hoc phan"));
+        }
+
+        throw new RpcException(new Status(
+            StatusCode.FailedPrecondition,
+            "Suc chua moi nho hon so sinh vien da dang ky"));
+    }
+
+    _logger.LogInformation(
+        "Updated capacity for course {CourseId}: {Capacity}",
+        request.CourseId,
+        request.NewCapacity);
+
+    return await GetResult(
+        request.CourseId,
+        true,
+        "Cap nhat suc chua thanh cong");
+}
+
     // Lay ket qua sau khi xu ly
     private async Task<CapacityResponse> GetResult(
         int courseId,

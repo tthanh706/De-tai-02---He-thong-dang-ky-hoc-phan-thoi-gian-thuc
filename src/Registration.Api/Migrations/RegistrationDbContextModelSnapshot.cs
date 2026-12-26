@@ -122,6 +122,51 @@ namespace Registration.Api.Migrations
                     b.ToTable("Students");
                 });
 
+            modelBuilder.Entity("Registration.Api.Models.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("StudentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId")
+                        .IsUnique();
+
+                    b.HasIndex("Username")
+                        .IsUnique();
+
+                    b.ToTable("Users", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Users_Role", "(\"Role\" = 'Admin' AND \"StudentId\" IS NULL) OR (\"Role\" = 'Student' AND \"StudentId\" IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Registration.Api.Models.Registration", b =>
                 {
                     b.HasOne("Registration.Api.Models.Course", "Course")
@@ -137,6 +182,16 @@ namespace Registration.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Registration.Api.Models.User", b =>
+                {
+                    b.HasOne("Registration.Api.Models.Student", "Student")
+                        .WithOne()
+                        .HasForeignKey("Registration.Api.Models.User", "StudentId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Student");
                 });

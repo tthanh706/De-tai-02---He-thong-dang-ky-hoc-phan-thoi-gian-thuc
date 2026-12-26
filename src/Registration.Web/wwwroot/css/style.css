@@ -1,0 +1,1536 @@
+/* =====================================
+   CAU HINH CHUNG
+   ===================================== */
+
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1e40af;
+  --primary-hover: #1d4ed8;
+  --background: #eff6ff;
+  --light-blue: #dbeafe;
+  --white: #ffffff;
+  --text: #1e293b;
+  --muted: #64748b;
+  --border: #dbeafe;
+  --danger: #dc2626;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: var(--background);
+  color: var(--text);
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 18px;
+  font-size: 14px;
+  transition: 0.2s;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* =====================================
+   TRANG DANG NHAP
+   ===================================== */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+
+  background: linear-gradient(135deg, #eff6ff, #bfdbfe);
+}
+
+.login-container {
+  width: 100%;
+  max-width: 440px;
+  padding: 40px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+
+  box-shadow: 0 15px 40px rgba(37, 99, 235, 0.12);
+}
+
+.login-logo {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 20px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: var(--primary);
+  color: var(--white);
+
+  font-size: 26px;
+  font-weight: bold;
+  border-radius: 16px;
+}
+
+.login-container h1 {
+  text-align: center;
+  font-size: 27px;
+  color: var(--primary-dark);
+  margin-bottom: 10px;
+}
+
+.subtitle {
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 30px;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+.form-group input,
+.form-group select {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 15px;
+  background: var(--white);
+  outline: none;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--light-blue);
+}
+
+#loginButton {
+  width: 100%;
+  background: var(--primary);
+  color: var(--white);
+  font-weight: bold;
+}
+
+#loginButton:hover {
+  background: var(--primary-hover);
+}
+
+.error-message {
+  color: var(--danger);
+  font-size: 14px;
+  margin-bottom: 15px;
+}
+
+.login-footer {
+  margin-top: 25px;
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+/* =====================================
+   BO CUC DASHBOARD
+   ===================================== */
+
+.dashboard {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 260px;
+  background: var(--white);
+  color: var(--primary-dark);
+
+  border-right: 1px solid var(--border);
+
+  padding: 25px 18px;
+
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding-bottom: 25px;
+  margin-bottom: 25px;
+
+  border-bottom: 1px solid var(--border);
+}
+
+.brand-logo {
+  width: 44px;
+  height: 44px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: var(--primary);
+  color: var(--white);
+
+  border-radius: 12px;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.brand h3 {
+  font-size: 14px;
+  color: var(--primary-dark);
+  margin-bottom: 5px;
+}
+
+.brand small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sidebar-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nav-item {
+  text-align: left;
+  background: transparent;
+  color: #334155;
+  padding: 15px;
+  font-weight: 500;
+}
+
+.nav-item:hover {
+  background: var(--light-blue);
+  color: var(--primary-hover);
+}
+
+.nav-item.active {
+  background: var(--primary);
+  color: var(--white);
+  font-weight: bold;
+}
+
+.logout-button {
+  margin-top: auto;
+
+  background: var(--background);
+  color: var(--primary);
+
+  border: 1px solid #bfdbfe;
+  font-weight: bold;
+}
+
+.logout-button:hover {
+  background: var(--light-blue);
+}
+
+/* =====================================
+   NOI DUNG CHINH
+   ===================================== */
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+  padding: 30px;
+  background: var(--background);
+}
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+
+  padding-bottom: 20px;
+  margin-bottom: 25px;
+
+  border-bottom: 1px solid var(--border);
+}
+
+.dashboard-header h1 {
+  font-size: 27px;
+  color: var(--primary-dark);
+  margin-bottom: 8px;
+}
+
+.dashboard-header p {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  background: var(--white);
+  border: 1px solid var(--border);
+
+  padding: 10px 15px;
+  border-radius: 10px;
+}
+
+.role-badge {
+  background: var(--light-blue);
+  color: var(--primary-hover);
+
+  padding: 7px 10px;
+  border-radius: 6px;
+
+  font-size: 12px;
+  font-weight: bold;
+}
+
+/* =====================================
+   THE THONG KE
+   ===================================== */
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.stat-card {
+  background: var(--white);
+  padding: 24px;
+  border-radius: 12px;
+
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+
+  box-shadow: 0 4px 15px rgba(37, 99, 235, 0.05);
+}
+
+.stat-card p {
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+.stat-card h2 {
+  font-size: 32px;
+  color: var(--primary-hover);
+}
+
+/* =====================================
+   KHUNG NOI DUNG
+   ===================================== */
+
+.content-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+
+  padding: 25px;
+  margin-bottom: 20px;
+
+  overflow-x: auto;
+
+  box-shadow: 0 4px 15px rgba(37, 99, 235, 0.05);
+}
+
+.content-card h2 {
+  font-size: 19px;
+  color: var(--primary-dark);
+  margin-bottom: 20px;
+}
+
+/* =====================================
+   BANG DU LIEU
+   ===================================== */
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.data-table th,
+.data-table td {
+  padding: 13px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.data-table th {
+  background: var(--background);
+  color: var(--primary-dark);
+  font-weight: bold;
+}
+
+.data-table tr:hover {
+  background: #f0f7ff;
+}
+
+/* =====================================
+   THANH THONG KE SUC CHUA
+   ===================================== */
+
+.progress-track {
+  height: 10px;
+  background: var(--light-blue);
+  border-radius: 10px;
+  overflow: hidden;
+  min-width: 100px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 10px;
+}
+
+.progress-fill.full {
+  background: var(--primary-dark);
+}
+
+/* =====================================
+   CAC NUT CHUC NANG
+   ===================================== */
+
+.btn-primary {
+  background: var(--primary);
+  color: var(--white);
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+}
+
+.btn-secondary {
+  background: var(--light-blue);
+  color: var(--primary-dark);
+}
+
+.btn-secondary:hover {
+  background: #bfdbfe;
+}
+
+.btn-danger {
+  background: #fee2e2;
+  color: var(--danger);
+}
+
+.btn-danger:hover {
+  background: #fecaca;
+}
+
+.btn-small {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+/* =====================================
+   TRANG THAI
+   ===================================== */
+
+.status-active {
+  display: inline-block;
+  background: #dbeafe;
+  color: #1d4ed8;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.status-inactive {
+  display: inline-block;
+  background: #fee2e2;
+  color: #dc2626;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.message-success {
+  background: #dbeafe;
+  color: #1e40af;
+  padding: 14px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.message-error {
+  background: #fee2e2;
+  color: #dc2626;
+  padding: 14px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+/* =====================================
+   RESPONSIVE
+   ===================================== */
+
+@media (max-width: 1100px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .dashboard {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    height: auto;
+    position: static;
+  }
+
+  .logout-button {
+    margin-top: 20px;
+  }
+
+  .main-content {
+    padding: 15px;
+  }
+
+  .dashboard-header {
+    flex-wrap: wrap;
+  }
+
+  .content-card {
+    padding: 15px;
+  }
+}
+
+@media (max-width: 400px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .login-container {
+    padding: 25px;
+  }
+}
+
+/* =====================================
+   FORM QUAN LY HOC PHAN
+   ===================================== */
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.section-header h2 {
+  margin-bottom: 0;
+}
+
+.form-panel {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 25px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 20px;
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.action-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.form-group input:disabled {
+  background: #e2e8f0;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-panel {
+    padding: 15px;
+  }
+}
+
+/* =====================================
+   MODAL POPUP TRANG - XANH DUONG
+   ===================================== */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+
+  background: transparent;
+  backdrop-filter: none;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+}
+
+.modal-content {
+  width: 100%;
+  max-width: 650px;
+  max-height: 90vh;
+
+  overflow-y: auto;
+
+  background: #ffffff;
+
+  border: 1px solid #bfdbfe;
+  border-radius: 16px;
+
+  padding: 28px;
+
+  box-shadow: 0 15px 50px rgba(37, 99, 235, 0.2);
+
+  animation: modalShow 0.2s ease;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  border-bottom: 1px solid #dbeafe;
+
+  padding-bottom: 15px;
+  margin-bottom: 25px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  color: #1e40af;
+  font-size: 22px;
+}
+
+.modal-close {
+  background: #eff6ff;
+  color: #2563eb;
+
+  width: 36px;
+  height: 36px;
+
+  padding: 0;
+  font-size: 25px;
+}
+
+.modal-close:hover {
+  background: #dbeafe;
+}
+
+.modal-content .form-actions {
+  justify-content: flex-end;
+
+  border-top: 1px solid #dbeafe;
+
+  padding-top: 20px;
+  margin-top: 10px;
+}
+
+@keyframes modalShow {
+  from {
+    opacity: 0;
+    transform: translateY(15px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 700px) {
+  .modal-content {
+    padding: 20px;
+  }
+
+  .modal-header h2 {
+    font-size: 18px;
+  }
+}
+
+/* =====================================
+   POPUP THAY DOI SUC CHUA
+   ===================================== */
+
+.capacity-modal {
+  max-width: 480px;
+}
+
+.capacity-course-name {
+  color: #1e40af;
+  font-size: 16px;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+.capacity-info {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.capacity-item {
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  padding: 20px;
+}
+
+.capacity-item p {
+  color: #64748b;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.capacity-item h2 {
+  color: #2563eb;
+  font-size: 28px;
+  margin: 0;
+}
+
+.form-hint {
+  display: block;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 8px;
+}
+
+/* KHOA VA MO KHOA TAI KHOAN */
+
+.status-confirm-message {
+  font-size: 15px;
+  line-height: 1.8;
+  color: #334155;
+  margin-bottom: 25px;
+}
+
+.btn-danger {
+  background: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.btn-danger:hover {
+  background: #fecaca;
+}
+
+.modal-overlay[hidden] {
+  display: none;
+}
+
+/* =====================================
+   BO LOC DANH SACH DANG KY
+   ===================================== */
+
+.filter-bar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 15px;
+
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.filter-bar .form-group {
+  margin-bottom: 0;
+}
+
+.filter-search {
+  flex: 1;
+  min-width: 240px;
+}
+
+.filter-bar select {
+  width: 100%;
+  min-width: 190px;
+
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 14px;
+  outline: none;
+}
+
+.filter-bar select:focus {
+  border-color: #2563eb;
+}
+
+.result-count {
+  color: #64748b;
+  font-size: 14px;
+  margin-bottom: 15px;
+}
+
+.empty-state {
+  text-align: center;
+  color: #64748b;
+  padding: 35px;
+}
+
+@media (max-width: 700px) {
+  .filter-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .filter-search {
+    min-width: 0;
+  }
+}
+
+/* =====================================
+   STUDENT DASHBOARD
+   ===================================== */
+
+.student-body {
+  margin: 0;
+  background: #f0f5ff;
+  color: #1e293b;
+  font-family: Arial, sans-serif;
+}
+
+.student-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.student-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  background: #ffffff;
+  border-right: 1px solid #dbeafe;
+}
+
+.student-brand {
+  padding: 25px 20px;
+  border-bottom: 1px solid #dbeafe;
+}
+
+.student-brand h2 {
+  color: #1d4ed8;
+  font-size: 20px;
+  margin: 0 0 8px;
+}
+
+.student-brand p {
+  color: #64748b;
+  font-size: 13px;
+  margin: 0;
+}
+
+.student-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 15px;
+}
+
+.student-nav-item {
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  font-size: 15px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.student-nav-item:hover {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.student-nav-item.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.student-logout {
+  margin-top: 20px;
+  color: #dc2626;
+}
+
+.student-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.student-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffff;
+  padding: 20px 30px;
+  border-bottom: 1px solid #dbeafe;
+}
+
+.student-header h2 {
+  color: #1e40af;
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.student-header p {
+  color: #64748b;
+  margin: 0;
+  font-size: 14px;
+}
+
+.student-account {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: right;
+}
+
+.student-account strong {
+  color: #1e40af;
+}
+
+.student-account span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.student-page {
+  padding: 30px;
+}
+
+.student-page[hidden] {
+  display: none;
+}
+
+.student-welcome {
+  margin-bottom: 25px;
+}
+
+.student-welcome h1 {
+  color: #1e40af;
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.student-welcome p {
+  color: #64748b;
+}
+
+.student-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.student-stat-card {
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.05);
+}
+
+.student-stat-card p {
+  color: #64748b;
+  font-size: 14px;
+  margin: 0 0 15px;
+}
+
+.student-stat-card h2 {
+  color: #2563eb;
+  font-size: 32px;
+  margin: 0;
+}
+
+.student-content-card {
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 20px;
+}
+
+.student-content-card h2 {
+  color: #1e40af;
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+.student-content-card p {
+  color: #475569;
+  line-height: 1.8;
+}
+
+#studentOverviewError {
+  color: #dc2626;
+}
+
+@media (max-width: 1100px) {
+  .student-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .student-layout {
+    flex-direction: column;
+  }
+
+  .student-sidebar {
+    width: 100%;
+  }
+
+  .student-header {
+    padding: 15px;
+  }
+
+  .student-page {
+    padding: 15px;
+  }
+
+  .student-stat-grid {
+    gap: 10px;
+  }
+
+  .student-stat-card {
+    padding: 15px;
+  }
+}
+
+/* =====================================
+   DANH SACH HOC PHAN SINH VIEN
+   ===================================== */
+
+.student-course-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.student-course-card {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  padding: 20px;
+  transition: 0.2s;
+}
+
+.student-course-card:hover {
+  border-color: #60a5fa;
+  box-shadow: 0 4px 15px rgba(37, 99, 235, 0.08);
+}
+
+.student-course-code {
+  color: #2563eb;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.student-course-card h3 {
+  color: #1e40af;
+  font-size: 18px;
+  margin: 12px 0;
+}
+
+.student-course-card p {
+  font-size: 14px;
+  margin: 5px 0;
+}
+
+.student-course-info {
+  margin-bottom: 15px;
+}
+
+.student-seat-bar {
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+.student-seat-fill {
+  height: 100%;
+  background: #2563eb;
+  border-radius: 10px;
+}
+
+.student-course-button {
+  width: 100%;
+  padding: 12px;
+  margin-top: auto;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.student-course-button:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.student-course-button:disabled {
+  background: #e2e8f0;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.student-course-button.registered {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.student-course-button.full {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.student-error {
+  color: #dc2626 !important;
+}
+
+@media (max-width: 1200px) {
+  .student-course-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .student-course-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =====================================
+   POPUP DANG KY HOC PHAN
+   ===================================== */
+
+.student-register-modal {
+  max-width: 520px;
+}
+
+.student-register-info {
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  padding: 20px;
+  margin: 20px 0;
+}
+
+.student-register-info strong {
+  color: #2563eb;
+}
+
+.student-register-info h3 {
+  color: #1e40af;
+  margin: 12px 0;
+}
+
+.student-register-info p {
+  color: #475569;
+  margin: 10px 0;
+}
+
+.student-body .modal-overlay {
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.student-toast {
+  position: fixed;
+  top: 90px;
+  right: 25px;
+  max-width: 350px;
+  padding: 16px 22px;
+  background: #ffffff;
+  border: 1px solid #86efac;
+  border-left: 5px solid #16a34a;
+  border-radius: 10px;
+  color: #15803d;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  z-index: 2000;
+}
+
+.student-toast.error {
+  border-color: #fca5a5;
+  border-left-color: #dc2626;
+  color: #dc2626;
+}
+
+.student-toast[hidden] {
+  display: none;
+}
+
+#confirmRegisterButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   HOC PHAN CUA TOI
+   ===================================== */
+
+.student-table-wrapper {
+  overflow-x: auto;
+}
+
+.student-registration-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.student-registration-table th {
+  background: #eff6ff;
+  color: #1e40af;
+  padding: 14px 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.student-registration-table td {
+  padding: 15px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.student-registration-table tbody tr:hover {
+  background: #f8faff;
+}
+
+.student-registration-status {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.student-registration-status.registered {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.student-registration-status.cancelled {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.student-cancel-button {
+  padding: 8px 12px;
+  background: #ffffff;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  color: #dc2626;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.student-cancel-button:hover {
+  background: #fee2e2;
+}
+
+/* =====================================
+   POPUP HUY DANG KY
+   ===================================== */
+
+.student-cancel-warning {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  color: #c2410c;
+  padding: 12px;
+  font-size: 14px;
+}
+
+.btn-confirm-cancel {
+  background: #dc2626;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-confirm-cancel:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.btn-confirm-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   TRANG THAI KET NOI SIGNALR
+   ===================================== */
+
+.student-connection-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 12px;
+  border-radius: 20px;
+  white-space: nowrap;
+  margin-left: auto;
+  margin-right: 20px;
+}
+
+.connection-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.student-connection-status.connected {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.student-connection-status.connecting {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.student-connection-status.disconnected {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* =====================================
+   THONG BAO SINH VIEN
+   ===================================== */
+
+.student-notification-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.student-notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 18px;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.student-notification-item.unread {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.notification-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+.notification-icon.created {
+  background: #dcfce7;
+  color: #16a34a;
+}
+
+.notification-icon.cancelled {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.notification-content {
+  flex: 1;
+}
+
+.notification-content h4 {
+  margin: 0 0 8px;
+  color: #1e3a8a;
+}
+
+.notification-content p {
+  margin: 5px 0;
+  color: #475569;
+}
+
+.notification-time {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.notification-unread-dot {
+  width: 9px;
+  height: 9px;
+  background: #2563eb;
+  border-radius: 50%;
+  margin-top: 8px;
+  flex-shrink: 0;
+}
+
+#studentUnreadCount {
+  color: #64748b;
+  font-size: 14px;
+}
+
+/* =====================================
+   THONG TIN CA NHAN SINH VIEN
+   ===================================== */
+
+.student-profile-header {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 25px 0;
+  margin-bottom: 25px;
+  border-bottom: 1px solid #dbeafe;
+}
+
+.student-profile-avatar {
+  width: 85px;
+  height: 85px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.student-profile-header h2 {
+  margin: 0 0 8px;
+  color: #1e3a8a;
+}
+
+.student-profile-header p {
+  margin: 0 0 10px;
+  color: #64748b;
+}
+
+.profile-active-status {
+  color: #15803d;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.student-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.student-profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.student-profile-field label {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.student-profile-field strong {
+  font-size: 16px;
+  color: #1e293b;
+}
+
+#studentProfileError {
+  color: #dc2626;
+  margin-top: 15px;
+}
+
+@media (max-width: 700px) {
+  .student-profile-grid {
+    grid-template-columns: 1fr;
+  }
+}

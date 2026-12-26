@@ -18,6 +18,8 @@ public class RegistrationDbContext : DbContext
     public DbSet<Models.Registration> Registrations
         => Set<Models.Registration>();
 
+    public DbSet<User> Users => Set<User>();
+
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {
@@ -52,5 +54,41 @@ public class RegistrationDbContext : DbContext
             .HasOne(r => r.Course)
             .WithMany()
             .HasForeignKey(r => r.CourseId);
+
+        // Cau hinh bang Users
+        modelBuilder.Entity<User>()
+            .HasIndex(u => u.Username)
+            .IsUnique();
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.Username)
+            .HasMaxLength(100)
+            .IsRequired();
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.PasswordHash)
+            .IsRequired();
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.Role)
+            .HasMaxLength(20)
+            .IsRequired();
+
+        // Moi sinh vien co toi da mot tai khoan
+        modelBuilder.Entity<User>()
+            .HasOne(u => u.Student)
+            .WithOne()
+            .HasForeignKey<User>(u => u.StudentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Kiem tra vai tro tai khoan
+        modelBuilder.Entity<User>()
+            .ToTable("Users", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Users_Role",
+                    "(\"Role\" = 'Admin' AND \"StudentId\" IS NULL) OR " +
+                    "(\"Role\" = 'Student' AND \"StudentId\" IS NOT NULL)");
+            });
     }
 }

@@ -4,7 +4,6 @@ option csharp_namespace = "Registration.Contracts.Grpc";
 
 package capacity;
 
-// Dich vu quan ly suc chua lop hoc phan
 service CourseCapacity {
 
     // Kiem tra so cho con lai
@@ -18,14 +17,21 @@ service CourseCapacity {
     // Tra lai mot cho khi huy dang ky
     rpc ReleaseSeat (CapacityRequest)
         returns (CapacityResponse);
+
+    // Cap nhat suc chua
+    rpc UpdateCapacity (UpdateCapacityRequest)
+        returns (CapacityResponse);
 }
 
-// Du lieu yeu cau
 message CapacityRequest {
     int32 course_id = 1;
 }
 
-// Du lieu phan hoi
+message UpdateCapacityRequest {
+    int32 course_id = 1;
+    int32 new_capacity = 2;
+}
+
 message CapacityResponse {
     bool success = 1;
     string message = 2;

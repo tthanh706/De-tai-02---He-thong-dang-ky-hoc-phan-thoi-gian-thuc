@@ -1,3 +1,9 @@
+using Registration.Api.Endpoints;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Registration.Api.Messaging;
 using Registration.Contracts.Events;
 using Registration.Contracts.DTOs;
@@ -30,7 +36,153 @@ builder.Services.AddSingleton<RabbitMqEventPublisher>();
 builder.Services.AddSingleton<IEventPublisher>(services =>
     services.GetRequiredService<RabbitMqEventPublisher>());
 
+// Doc cau hinh JWT
+var jwtIssuer =
+    builder.Configuration["Jwt:Issuer"]!;
+
+var jwtAudience =
+    builder.Configuration["Jwt:Audience"]!;
+
+var jwtKey = Convert.FromBase64String(
+    builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException(
+        "Chua cau hinh khoa JWT"));
+
+var signingKey = new SymmetricSecurityKey(jwtKey);
+
+// Dang ky PasswordHasher
+builder.Services.AddScoped<
+    IPasswordHasher<User>,
+    PasswordHasher<User>>();
+
+// Cau hinh xac thuc JWT
+builder.Services
+    .AddAuthentication(
+        JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = jwtIssuer,
+
+                ValidateAudience = true,
+                ValidAudience = jwtAudience,
+
+                ValidateLifetime = true,
+
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = signingKey,
+
+                ValidAlgorithms = new[]
+                {
+                    SecurityAlgorithms.HmacSha256
+                },
+
+                NameClaimType = "name",
+                RoleClaimType = "role",
+
+                ClockSkew = TimeSpan.Zero
+            };
+
+            // Kiem tra trang thai tai khoan
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var principal = context.Principal;
+
+                if (!int.TryParse(
+                    principal?.FindFirst("sub")?.Value,
+                    out int userId))
+                {
+                    context.Fail("Token khong hop le");
+                    return;
+                }
+
+                var db = context.HttpContext.RequestServices
+                    .GetRequiredService<RegistrationDbContext>();
+
+                var user = await db.Users
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        u => u.Id == userId,
+                        context.HttpContext.RequestAborted);
+
+                if (user == null || !user.IsActive)
+                {
+                    context.Fail("Tai khoan da bi khoa hoac khong ton tai");
+                    return;
+                }
+
+                if (user.Role != principal?.FindFirst("role")?.Value ||
+                    user.StudentId?.ToString() !=
+                        principal?.FindFirst("studentId")?.Value)
+                {
+                    context.Fail("Thong tin tai khoan da thay doi");
+                }
+            }
+        };
+    });
+
+
+// Dang ky phan quyen
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireRole(UserRoles.Admin));
+
+    options.AddPolicy("StudentOnly", policy =>
+        policy.RequireRole(UserRoles.Student));
+
+    options.AddPolicy("StudentOrAdmin", policy =>
+        policy.RequireRole(UserRoles.Student, UserRoles.Admin));
+});
+
+// Cau hinh CORS cho Registration.Web
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("WebClient", policy =>
+    {
+        policy.WithOrigins("http://localhost:8089")
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
+    });
+});
+
 var app = builder.Build();
+
+app.UseCors("WebClient");
+
+app.UseAuthentication();
+
+app.UseAuthorization();
+
+// Khoi tao tai khoan trong moi truong Development
+if (app.Configuration.GetValue<bool>("SeedUsers:Enabled"))
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "Chi cho phep seed tai khoan trong Development");
+    }
+
+    using var scope = app.Services.CreateScope();
+
+    var db = scope.ServiceProvider
+        .GetRequiredService<RegistrationDbContext>();
+
+    await UserSeeder.SeedAsync(db, app.Configuration);
+
+    app.Logger.LogInformation(
+        "Khoi tao tai khoan thanh cong");
+
+    return;
+}
 
 // Khoi tao RabbitMQ Exchange va Queue
 try
@@ -61,7 +213,7 @@ app.MapGet("/courses", async (RegistrationDbContext db) =>
         .ToListAsync();
 
     return Results.Ok(courses);
-});
+}).RequireAuthorization("StudentOrAdmin");
 
 // Lay chi tiet lop hoc phan
 app.MapGet("/courses/{id:int}", async (
@@ -80,7 +232,7 @@ app.MapGet("/courses/{id:int}", async (
     }
 
     return Results.Ok(course);
-});
+}).RequireAuthorization("StudentOrAdmin");
 
 // Kiem tra suc chua qua gRPC
 app.MapGet("/courses/{id:int}/capacity", async (
@@ -122,11 +274,27 @@ app.MapGet("/courses/{id:int}/capacity", async (
 // Dang ky hoc phan
 app.MapPost("/registrations", async (
     CreateRegistrationRequest request,
+    ClaimsPrincipal principal,
     RegistrationDbContext db,
     CourseCapacity.CourseCapacityClient client,
     IEventPublisher publisher,
     ILogger<Program> logger) =>
 {
+
+        // Kiem tra danh tinh sinh vien tu JWT
+    if (!int.TryParse(
+        principal.FindFirst("studentId")?.Value,
+        out int currentStudentId))
+    {
+        return Results.Forbid();
+    }
+
+    // Ngan sinh vien dang ky ho nguoi khac
+    if (request.StudentId != currentStudentId)
+    {
+        return Results.Forbid();
+    }
+
     // Kiem tra du lieu dau vao
     if (request.StudentId <= 0 || request.CourseId <= 0)
     {
@@ -342,15 +510,26 @@ return Results.Json(new
     remainingSeats = reserve.RemainingSeats,
     eventPublished
 }, statusCode: 201);
-});
+}).RequireAuthorization("StudentOnly");
+
 // Huy dang ky hoc phan
 app.MapDelete("/registrations/{id:int}", async (
     int id,
+    ClaimsPrincipal principal,
     RegistrationDbContext db,
     CourseCapacity.CourseCapacityClient client,
     IEventPublisher publisher,
     ILogger<Program> logger) =>
 {
+
+    // Kiem tra danh tinh sinh vien tu JWT
+    if (!int.TryParse(
+        principal.FindFirst("studentId")?.Value,
+        out int currentStudentId))
+    {
+        return Results.Forbid();
+    }
+
     // Tim ban ghi dang ky
     var registration = await db.Registrations
         .AsNoTracking()
@@ -362,6 +541,12 @@ app.MapDelete("/registrations/{id:int}", async (
         {
             message = "Khong tim thay dang ky"
         });
+    }
+
+    // Ngan huy dang ky cua sinh vien khac
+    if (registration.StudentId != currentStudentId)
+    {
+        return Results.Forbid();
     }
 
     // Kiem tra da huy hay chua
@@ -436,53 +621,72 @@ app.MapDelete("/registrations/{id:int}", async (
         "Registration {RegistrationId} cancelled",
         id);
     // Tao su kien huy dang ky hoc phan
-var registrationEvent = new RegistrationEvent
-{
-    EventType = RegistrationEventTypes.Cancelled,
-    RegistrationId = registration.Id,
-    StudentId = registration.StudentId,
-    CourseId = registration.CourseId,
-    RemainingSeats = release.RemainingSeats,
-    OccurredAt = DateTime.UtcNow
-};
+    var registrationEvent = new RegistrationEvent
+    {
+        EventType = RegistrationEventTypes.Cancelled,
+        RegistrationId = registration.Id,
+        StudentId = registration.StudentId,
+        CourseId = registration.CourseId,
+        RemainingSeats = release.RemainingSeats,
+        OccurredAt = DateTime.UtcNow
+    };
 
-bool eventPublished = false;
+    bool eventPublished = false;
 
-try
-{
-    using var timeout =
-        new CancellationTokenSource(TimeSpan.FromSeconds(15));
+    try
+    {
+        using var timeout =
+            new CancellationTokenSource(TimeSpan.FromSeconds(15));
 
-    await publisher.PublishAsync(
-        registrationEvent, timeout.Token);
+        await publisher.PublishAsync(
+            registrationEvent, timeout.Token);
 
-    eventPublished = true;
-}
-catch (Exception ex)
-{
-    logger.LogError(
-        ex,
-        "Khong the phat su kien {EventId}",
-        registrationEvent.EventId);
-}
+        eventPublished = true;
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(
+            ex,
+            "Khong the phat su kien {EventId}",
+            registrationEvent.EventId);
+    }
 
-return Results.Ok(new
-{
-    message = "Huy dang ky thanh cong",
-    registrationId = id,
-    registration.StudentId,
-    registration.CourseId,
-    status = "Cancelled",
-    remainingSeats = release.RemainingSeats,
-    eventPublished
-});
+    return Results.Ok(new
+    {
+        message = "Huy dang ky thanh cong",
+        registrationId = id,
+        registration.StudentId,
+        registration.CourseId,
+        status = "Cancelled",
+        remainingSeats = release.RemainingSeats,
+        eventPublished
+    });
 
-});
+}).RequireAuthorization("StudentOnly");
+
 // Lay danh sach hoc phan da dang ky cua sinh vien
 app.MapGet("/students/{studentId:int}/registrations", async (
     int studentId,
+    ClaimsPrincipal principal,
     RegistrationDbContext db) =>
 {
+
+        // Kiem tra quyen truy cap
+    if (!principal.IsInRole(UserRoles.Admin))
+    {
+        if (!int.TryParse(
+            principal.FindFirst("studentId")?.Value,
+            out int currentStudentId))
+        {
+            return Results.Forbid();
+        }
+
+        if (studentId != currentStudentId)
+        {
+            return Results.Forbid();
+        }
+    }
+
     // Kiem tra sinh vien
     var studentExists = await db.Students
         .AnyAsync(s => s.Id == studentId);
@@ -516,5 +720,161 @@ app.MapGet("/students/{studentId:int}/registrations", async (
         .ToListAsync();
 
     return Results.Ok(registrations);
-});
+}).RequireAuthorization("StudentOrAdmin");
+
+// Dang nhap he thong
+app.MapPost("/auth/login", async (
+    LoginRequest request,
+    RegistrationDbContext db,
+    IPasswordHasher<User> hasher,
+    ILogger<Program> logger) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Username) ||
+        string.IsNullOrWhiteSpace(request.Password))
+    {
+        return Results.BadRequest(new
+        {
+            message = "Vui lòng nhập tài khoản và mật khẩu"
+        });
+    }
+
+    string username =
+        request.Username.Trim().ToLowerInvariant();
+
+    // Tim tai khoan
+    var user = await db.Users
+        .FirstOrDefaultAsync(u =>
+            u.Username == username);
+
+    if (user == null || !user.IsActive)
+    {
+        return Results.Json(new
+        {
+            message = "Tài khoản hoặc mật khẩu không chính xác"
+        }, statusCode: 401);
+    }
+
+    // Kiem tra mat khau
+    var verifyResult = hasher.VerifyHashedPassword(
+        user,
+        user.PasswordHash,
+        request.Password);
+
+    if (verifyResult ==
+        PasswordVerificationResult.Failed)
+    {
+        return Results.Json(new
+        {
+            message = "Tài khoản hoặc mật khẩu không chính xác"
+        }, statusCode: 401);
+    }
+
+    // Tao thong tin nguoi dung
+    var claims = new List<Claim>
+    {
+        new Claim(
+            JwtRegisteredClaimNames.Sub,
+            user.Id.ToString()),
+
+        new Claim("name", user.Username),
+
+        new Claim("role", user.Role),
+
+        new Claim(
+            JwtRegisteredClaimNames.Jti,
+            Guid.NewGuid().ToString())
+    };
+
+    // Them StudentId neu la sinh vien
+    if (user.StudentId.HasValue)
+    {
+        claims.Add(new Claim(
+            "studentId",
+            user.StudentId.Value.ToString()));
+    }
+
+    var now = DateTime.UtcNow;
+
+    var expires = now.AddMinutes(
+        builder.Configuration.GetValue<int>(
+            "Jwt:ExpiresMinutes", 60));
+
+    var credentials = new SigningCredentials(
+        signingKey,
+        SecurityAlgorithms.HmacSha256);
+
+    // Tao JWT Token
+    var token = new JwtSecurityToken(
+        issuer: jwtIssuer,
+        audience: jwtAudience,
+        claims: claims,
+        notBefore: now,
+        expires: expires,
+        signingCredentials: credentials);
+
+    string accessToken =
+        new JwtSecurityTokenHandler()
+            .WriteToken(token);
+
+    logger.LogInformation(
+        "User {Username} logged in with role {Role}",
+        user.Username,
+        user.Role);
+
+    return Results.Ok(new
+    {
+        message = "Đăng nhập thành công",
+        token = accessToken,
+        username = user.Username,
+        role = user.Role,
+        studentId = user.StudentId,
+        expiresAt = expires
+    });
+}).AllowAnonymous();
+
+// Lay thong tin tai khoan dang dang nhap
+app.MapGet("/auth/me", async (
+    ClaimsPrincipal principal,
+    RegistrationDbContext db) =>
+{
+    var userIdClaim =
+        principal.FindFirst("sub")?.Value;
+
+    if (!int.TryParse(userIdClaim, out int userId))
+    {
+        return Results.Unauthorized();
+    }
+
+    var user = await db.Users
+        .AsNoTracking()
+        .Include(u => u.Student)
+        .FirstOrDefaultAsync(u => u.Id == userId);
+
+    if (user == null || !user.IsActive)
+    {
+        return Results.Unauthorized();
+    }
+
+    return Results.Ok(new
+    {
+        user.Id,
+        user.Username,
+        user.Role,
+        user.StudentId,
+        fullName = user.Student?.FullName ?? "Quản trị viên",
+        studentCode = user.Student?.StudentCode,
+        className = user.Student?.ClassName
+    });
+}).RequireAuthorization();
+
+app.MapAdminCourseEndpoints();
+
+app.MapAdminStudentEndpoints();
+
+app.MapAdminStatisticsEndpoints();
+
+app.MapAdminRegistrationEndpoints();
+
+app.MapAdminAuditEndpoints();
+
 app.Run();

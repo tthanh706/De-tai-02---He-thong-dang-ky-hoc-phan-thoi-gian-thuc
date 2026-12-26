@@ -171,6 +171,33 @@ public class NotificationConsumer : BackgroundService
                     "SignalR sent to {GroupName}, RemainingSeats={RemainingSeats}",
                     groupName,
                     registrationEvent.RemainingSeats);
+                
+
+                // Gui thong bao rieng cho sinh vien
+
+                string studentGroupName =
+                    $"student-{registrationEvent.StudentId}";
+
+                await _hubContext.Clients
+                    .Group(studentGroupName)
+                    .SendAsync(
+                        "RegistrationNotification",
+                        new
+                        {
+                            registrationEvent.EventId,
+                            registrationEvent.EventType,
+                            registrationEvent.RegistrationId,
+                            registrationEvent.StudentId,
+                            registrationEvent.CourseId,
+                            registrationEvent.RemainingSeats,
+                            registrationEvent.OccurredAt
+                        },
+                    stoppingToken);
+
+                _logger.LogInformation(
+                    "Personal notification sent to {StudentGroup}",
+                    studentGroupName);
+
             }
             catch (Exception ex)
             {

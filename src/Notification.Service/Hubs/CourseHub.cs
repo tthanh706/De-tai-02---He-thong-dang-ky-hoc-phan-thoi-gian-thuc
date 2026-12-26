@@ -1,7 +1,10 @@
+
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Notification.Service.Hubs;
 
+[Authorize(Policy = "StudentOnly")]
 public class CourseHub : Hub
 {
     private readonly ILogger<CourseHub> _logger;
@@ -13,9 +16,33 @@ public class CourseHub : Hub
 
     public override async Task OnConnectedAsync()
     {
+        // Lay StudentId tu JWT
+        var studentIdClaim =
+            Context.User?.FindFirst("studentId")?.Value;
+
+        if (!int.TryParse(studentIdClaim, out int studentId)
+            || studentId <= 0)
+        {
+            Context.Abort();
+            return;
+        }
+
+        // Tu dong tham gia nhom ca nhan
+        string studentGroup = $"student-{studentId}";
+
+        await Groups.AddToGroupAsync(
+            Context.ConnectionId,
+            studentGroup);
+
         _logger.LogInformation(
-            "Client connected: {ConnectionId}",
+            "Student {StudentId} connected: {ConnectionId}",
+            studentId,
             Context.ConnectionId);
+
+        _logger.LogInformation(
+            "Client {ConnectionId} joined {GroupName}",
+            Context.ConnectionId,
+            studentGroup);
 
         await base.OnConnectedAsync();
     }
@@ -24,7 +51,8 @@ public class CourseHub : Hub
     {
         if (courseId <= 0)
         {
-            throw new HubException("CourseId khong hop le");
+            throw new HubException(
+                "CourseId khong hop le");
         }
 
         string groupName = $"course-{courseId}";

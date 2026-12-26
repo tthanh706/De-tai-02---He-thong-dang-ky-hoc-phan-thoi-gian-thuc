@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Cổng thông tin sinh viên</title>
+
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+
+  <body class="student-body">
+    <div class="student-layout">
+      <!-- THANH MENU -->
+
+      <aside class="student-sidebar">
+        <div class="student-brand">
+          <h2>Course Registration</h2>
+          <p>Cổng thông tin sinh viên</p>
+        </div>
+
+        <nav class="student-nav">
+          <button
+            class="student-nav-item active"
+            onclick="showStudentPage('overview', this)"
+          >
+            Tổng quan
+          </button>
+
+          <button
+            class="student-nav-item"
+            onclick="showStudentPage('courses', this)"
+          >
+            Đăng ký học phần
+          </button>
+
+          <button
+            class="student-nav-item"
+            onclick="showStudentPage('registrations', this)"
+          >
+            Học phần của tôi
+          </button>
+
+          <button
+            class="student-nav-item"
+            onclick="showStudentPage('notifications', this)"
+          >
+            Thông báo
+          </button>
+
+          <button
+            class="student-nav-item"
+            onclick="showStudentPage('profile', this)"
+          >
+            Thông tin cá nhân
+          </button>
+
+          <button class="student-nav-item student-logout" onclick="logout()">
+            Đăng xuất
+          </button>
+        </nav>
+      </aside>
+
+      <!-- NOI DUNG CHINH -->
+
+      <main class="student-main">
+        <header class="student-header">
+          <div>
+            <h2>Hệ thống đăng ký học phần</h2>
+            <p>Cổng thông tin sinh viên</p>
+          </div>
+
+          <div
+            id="studentSignalRStatus"
+            class="student-connection-status disconnected"
+          >
+            <span class="connection-dot"></span>
+
+            <span id="studentSignalRText"> Đang kết nối... </span>
+          </div>
+
+          <div class="student-account">
+            <strong id="studentUsername">--</strong>
+
+            <span>Sinh viên</span>
+          </div>
+        </header>
+
+        <!-- TONG QUAN -->
+
+        <section id="student-page-overview" class="student-page">
+          <div class="student-welcome">
+            <h1 id="studentWelcome">Xin chào, sinh viên!</h1>
+
+            <p>Chào mừng bạn đến với hệ thống đăng ký học phần trực tuyến.</p>
+          </div>
+
+          <div class="student-stat-grid">
+            <div class="student-stat-card">
+              <p>Học phần đã đăng ký</p>
+              <h2 id="studentTotalRegistered">--</h2>
+            </div>
+
+            <div class="student-stat-card">
+              <p>Tổng số tín chỉ</p>
+              <h2 id="studentTotalCredits">--</h2>
+            </div>
+
+            <div class="student-stat-card">
+              <p>Học phần khả dụng</p>
+              <h2 id="studentAvailableCourses">--</h2>
+            </div>
+
+            <div class="student-stat-card">
+              <p>Thông báo mới</p>
+              <h2 id="studentNotificationCount">0</h2>
+            </div>
+          </div>
+
+          <div class="student-content-card">
+            <h2>Hướng dẫn đăng ký học phần</h2>
+
+            <p>1. Chọn mục Đăng ký học phần.</p>
+
+            <p>2. Tìm kiếm học phần muốn đăng ký.</p>
+
+            <p>3. Kiểm tra số chỗ còn lại.</p>
+
+            <p>4. Xác nhận đăng ký học phần.</p>
+
+            <p>5. Theo dõi kết quả tại Học phần của tôi.</p>
+          </div>
+
+          <p id="studentOverviewError"></p>
+        </section>
+
+        <!-- DANG KY HOC PHAN -->
+
+        <section id="student-page-courses" class="student-page" hidden>
+          <div class="student-content-card">
+            <div class="section-header">
+              <h2>Đăng ký học phần</h2>
+
+              <button class="btn-primary" onclick="loadStudentCourses()">
+                Làm mới
+              </button>
+            </div>
+
+            <div class="filter-bar">
+              <div class="form-group filter-search">
+                <label>Tìm kiếm học phần</label>
+
+                <input
+                  type="text"
+                  id="studentCourseSearch"
+                  placeholder="Nhập mã HP, tên HP, giảng viên..."
+                  oninput="filterStudentCourses()"
+                />
+              </div>
+
+              <div class="form-group">
+                <label>Trạng thái</label>
+
+                <select
+                  id="studentCourseStatus"
+                  onchange="filterStudentCourses()"
+                >
+                  <option value="">Tất cả học phần</option>
+
+                  <option value="available">Còn chỗ</option>
+
+                  <option value="full">Hết chỗ</option>
+
+                  <option value="registered">Đã đăng ký</option>
+                </select>
+              </div>
+
+              <button
+                class="btn-secondary"
+                onclick="resetStudentCourseFilter()"
+              >
+                Đặt lại
+              </button>
+            </div>
+
+            <p id="studentCourseResultCount" class="result-count"></p>
+
+            <p id="studentCourseError" class="student-error"></p>
+
+            <div id="studentCourseList" class="student-course-grid"></div>
+          </div>
+        </section>
+
+        <!-- HOC PHAN CUA TOI -->
+
+        <section id="student-page-registrations" class="student-page" hidden>
+          <div class="student-content-card">
+            <div class="section-header">
+              <h2>Học phần của tôi</h2>
+
+              <button class="btn-primary" onclick="loadStudentRegistrations()">
+                Làm mới
+              </button>
+            </div>
+
+            <div class="filter-bar">
+              <div class="form-group filter-search">
+                <label>Tìm kiếm học phần</label>
+
+                <input
+                  type="text"
+                  id="myRegistrationSearch"
+                  placeholder="Nhập mã hoặc tên học phần..."
+                  oninput="filterStudentRegistrations()"
+                />
+              </div>
+
+              <div class="form-group">
+                <label>Trạng thái</label>
+
+                <select
+                  id="myRegistrationStatus"
+                  onchange="filterStudentRegistrations()"
+                >
+                  <option value="">Tất cả trạng thái</option>
+
+                  <option value="Registered">Đã đăng ký</option>
+
+                  <option value="Cancelled">Đã hủy</option>
+                </select>
+              </div>
+
+              <button
+                class="btn-secondary"
+                onclick="resetStudentRegistrationFilter()"
+              >
+                Đặt lại
+              </button>
+            </div>
+
+            <p id="myRegistrationCount" class="result-count"></p>
+
+            <p id="myRegistrationError" class="student-error"></p>
+
+            <div
+              id="studentRegistrationList"
+              class="student-table-wrapper"
+            ></div>
+          </div>
+        </section>
+
+        <!-- THONG BAO -->
+
+        <section id="student-page-notifications" class="student-page" hidden>
+          <div class="student-content-card">
+            <div class="section-header">
+              <div>
+                <h2>Thông báo</h2>
+
+                <p id="studentUnreadCount">Bạn có 0 thông báo chưa đọc</p>
+              </div>
+
+              <button
+                class="btn-secondary"
+                onclick="markAllStudentNotificationsRead()"
+              >
+                Đánh dấu tất cả đã đọc
+              </button>
+            </div>
+
+            <div id="studentNotificationList" class="student-notification-list">
+              Chưa có thông báo mới.
+            </div>
+          </div>
+        </section>
+
+        <!-- THONG TIN CA NHAN -->
+
+        <section id="student-page-profile" class="student-page" hidden>
+          <div class="student-content-card">
+            <div class="section-header">
+              <h2>Thông tin cá nhân</h2>
+
+              <button class="btn-secondary" onclick="loadStudentProfile()">
+                Làm mới
+              </button>
+            </div>
+
+            <div class="student-profile-header">
+              <div class="student-profile-avatar">
+                <span id="profileAvatar">SV</span>
+              </div>
+
+              <div>
+                <h2 id="profileDisplayName">--</h2>
+
+                <p id="profileSubtitle">--</p>
+
+                <span class="profile-active-status">
+                  ● Tài khoản đang hoạt động
+                </span>
+              </div>
+            </div>
+
+            <div class="student-profile-grid">
+              <div class="student-profile-field">
+                <label>Mã sinh viên</label>
+                <strong id="profileStudentCode">--</strong>
+              </div>
+
+              <div class="student-profile-field">
+                <label>Họ và tên</label>
+                <strong id="profileFullName">--</strong>
+              </div>
+
+              <div class="student-profile-field">
+                <label>Lớp</label>
+                <strong id="profileClassName">--</strong>
+              </div>
+
+              <div class="student-profile-field">
+                <label>Tên đăng nhập</label>
+                <strong id="profileUsername">--</strong>
+              </div>
+
+              <div class="student-profile-field">
+                <label>Vai trò</label>
+                <strong id="profileRole">--</strong>
+              </div>
+
+              <div class="student-profile-field">
+                <label>Trạng thái</label>
+                <strong id="profileStatus">--</strong>
+              </div>
+            </div>
+
+            <p id="studentProfileError" class="student-error"></p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- POPUP XAC NHAN DANG KY -->
+
+    <div id="studentRegisterModal" class="modal-overlay" hidden>
+      <div
+        class="modal-content student-register-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="studentRegisterTitle"
+      >
+        <div class="modal-header">
+          <h2 id="studentRegisterTitle">Xác nhận đăng ký học phần</h2>
+
+          <button
+            type="button"
+            class="modal-close"
+            onclick="closeStudentRegisterForm()"
+          >
+            &times;
+          </button>
+        </div>
+
+        <p>Bạn có muốn đăng ký học phần sau không?</p>
+
+        <div class="student-register-info">
+          <strong id="registerCourseCode"></strong>
+
+          <h3 id="registerCourseName"></h3>
+
+          <p id="registerCourseLecturer"></p>
+
+          <p id="registerCourseCredits"></p>
+
+          <p id="registerCourseSeats"></p>
+        </div>
+
+        <p id="studentRegisterError" class="student-error"></p>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            onclick="closeStudentRegisterForm()"
+          >
+            Quay lại
+          </button>
+
+          <button
+            type="button"
+            id="confirmRegisterButton"
+            class="btn-primary"
+            onclick="confirmStudentRegistration()"
+          >
+            Xác nhận đăng ký
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="studentToast" class="student-toast" role="status" hidden></div>
+
+    <!-- POPUP XAC NHAN HUY DANG KY -->
+
+    <div id="studentCancelModal" class="modal-overlay" hidden>
+      <div
+        class="modal-content student-register-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="studentCancelTitle"
+      >
+        <div class="modal-header">
+          <h2 id="studentCancelTitle">Xác nhận hủy đăng ký</h2>
+
+          <button
+            type="button"
+            class="modal-close"
+            onclick="closeStudentCancelForm()"
+          >
+            &times;
+          </button>
+        </div>
+
+        <p>Bạn có chắc chắn muốn hủy học phần sau không?</p>
+
+        <div class="student-register-info">
+          <strong id="cancelCourseCode"></strong>
+
+          <h3 id="cancelCourseName"></h3>
+
+          <p id="cancelCourseLecturer"></p>
+
+          <p id="cancelCourseCredits"></p>
+        </div>
+
+        <p class="student-cancel-warning">
+          Sau khi hủy, chỗ đăng ký của bạn sẽ được trả lại cho học phần.
+        </p>
+
+        <p id="studentCancelError" class="student-error"></p>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            onclick="closeStudentCancelForm()"
+          >
+            Quay lại
+          </button>
+
+          <button
+            type="button"
+            id="confirmCancelButton"
+            class="btn-confirm-cancel"
+            onclick="confirmStudentCancellation()"
+          >
+            Xác nhận hủy
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js"></script>
+
+    <script src="/js/api.js"></script>
+
+    <script src="/js/student.js"></script>
+
+    <script src="/js/student-notifications.js"></script>
+
+    <script src="/js/student-signalr.js"></script>
+  </body>
+</html>
