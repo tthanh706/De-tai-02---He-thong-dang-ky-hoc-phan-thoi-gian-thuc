@@ -1,5 +1,13 @@
 ﻿# Đề tài 02 - Hệ thống đăng ký học phần thời gian thực
 
+## Thông tin sinh viên
+
+- **Họ và tên:** Trương Thị Hạnh
+- **Mã sinh viên:** DTC245200061
+- **Lớp:** CNTT K23A
+- **Học phần:** Phát triển ứng dụng phân tán
+- **Trường:** Đại học Công nghệ thông tin và Truyền thông - Đại học Thái Nguyên
+
 ## 1. Giới thiệu
 
 Hệ thống đăng ký học phần thời gian thực được xây dựng
