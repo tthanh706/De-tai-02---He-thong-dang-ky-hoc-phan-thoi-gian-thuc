@@ -16,6 +16,8 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
+    networks:
+      - registration-network
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -35,6 +37,227 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
+    networks:
+      - registration-network
+
+  course-capacity:
+    build:
+      context: .
+      dockerfile: src/CourseCapacity.Service/Dockerfile
+    container_name: course-capacity-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://+:8080"
+
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=registration_db;Username=registration_user;Password=${POSTGRES_PASSWORD}"
+
+      Kestrel__EndpointDefaults__Protocols: Http2
+
+    ports:
+      - "127.0.0.1:8087:8080"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "--http2-prior-knowledge",
+          "-fsS",
+          "--max-time",
+          "4",
+          "http://127.0.0.1:8080/health",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    restart: unless-stopped
+    networks:
+      - registration-network
+
+  registration-api:
+    build:
+      context: .
+      dockerfile: src/Registration.Api/Dockerfile
+    container_name: registration-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://+:8080"
+
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=registration_db;Username=registration_user;Password=${POSTGRES_PASSWORD}"
+
+      GrpcServices__CourseCapacity: "http://course-capacity:8080"
+
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: 5672
+      RabbitMQ__UserName: ${RABBITMQ_USER}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      RabbitMQ__VirtualHost: "/"
+
+      Jwt__Issuer: CourseRegistration
+      Jwt__Audience: CourseRegistrationClient
+      Jwt__Key: ${JWT_KEY}
+      Jwt__ExpiresMinutes: 60
+
+      Database__Initialize: "true"
+      Database__SeedDemoData: "${SEED_DEMO_DATA:-false}"
+
+      SeedUsers__Enabled: "false"
+      SeedUsers__AdminPassword: "${SEED_ADMIN_PASSWORD:-}"
+      SeedUsers__StudentPassword: "${SEED_STUDENT_PASSWORD:-}"
+
+    ports:
+      - "127.0.0.1:8086:8080"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      course-capacity:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "--max-time",
+          "4",
+          "http://127.0.0.1:8080/health",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    restart: unless-stopped
+    networks:
+      - registration-network
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: src/Notification.Service/Dockerfile
+    container_name: notification-service
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://+:8080"
+
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: 5672
+      RabbitMQ__UserName: ${RABBITMQ_USER}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      RabbitMQ__VirtualHost: "/"
+
+      Jwt__Issuer: CourseRegistration
+      Jwt__Audience: CourseRegistrationClient
+      Jwt__Key: ${JWT_KEY}
+
+      RegistrationApi__BaseUrl: "http://registration-api:8080"
+
+    ports:
+      - "127.0.0.1:8088:8080"
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      registration-api:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "--max-time",
+          "4",
+          "http://127.0.0.1:8080/health",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    restart: unless-stopped
+    networks:
+      - registration-network
+
+  audit-worker:
+    build:
+      context: .
+      dockerfile: src/Audit.Worker/Dockerfile
+    container_name: audit-worker
+    environment:
+      DOTNET_ENVIRONMENT: Production
+
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=registration_db;Username=registration_user;Password=${POSTGRES_PASSWORD}"
+
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: 5672
+      RabbitMQ__UserName: ${RABBITMQ_USER}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      RabbitMQ__VirtualHost: "/"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      registration-api:
+        condition: service_healthy
+
+    restart: unless-stopped
+    networks:
+      - registration-network
+
+  registration-web:
+    build:
+      context: .
+      dockerfile: src/Registration.Web/Dockerfile
+    container_name: registration-web
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://+:8080"
+
+    ports:
+      - "127.0.0.1:8089:8080"
+
+    depends_on:
+      registration-api:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "--max-time",
+          "4",
+          "http://127.0.0.1:8080/health",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    restart: unless-stopped
+    networks:
+      - registration-network
+
+networks:
+  registration-network:
+    driver: bridge
 
 volumes:
   registration_data:

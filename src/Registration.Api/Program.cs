@@ -36,6 +36,9 @@ builder.Services.AddSingleton<RabbitMqEventPublisher>();
 builder.Services.AddSingleton<IEventPublisher>(services =>
     services.GetRequiredService<RabbitMqEventPublisher>());
 
+// Dang ky Outbox Publisher Worker
+builder.Services.AddHostedService<OutboxPublisherWorker>();
+
 // Doc cau hinh JWT
 var jwtIssuer =
     builder.Configuration["Jwt:Issuer"]!;
@@ -156,6 +159,16 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Tu dong khoi tao database neu duoc cau hinh
+if (app.Configuration.GetValue<bool>(
+        "Database:Initialize"))
+{
+    await DatabaseInitializer.InitializeAsync(
+        app.Services,
+        app.Configuration,
+        app.Logger);
+}
+
 app.UseCors("WebClient");
 
 app.UseAuthentication();
@@ -203,6 +216,31 @@ catch (Exception ex)
 
 // Kiem tra API
 app.MapGet("/", () => "Registration API is running");
+
+app.MapGet("/health", async (
+    RegistrationDbContext db,
+    CancellationToken cancellationToken) =>
+{
+    var databaseConnected =
+        await db.Database.CanConnectAsync(cancellationToken);
+
+    if (!databaseConnected)
+    {
+        return Results.Json(new
+        {
+            service = "Registration API",
+            status = "Unhealthy",
+            database = "Disconnected"
+        }, statusCode: 503);
+    }
+
+    return Results.Ok(new
+    {
+        service = "Registration API",
+        status = "Healthy",
+        database = "Connected"
+    });
+});
 
 // Lay danh sach lop hoc phan
 app.MapGet("/courses", async (RegistrationDbContext db) =>
@@ -277,7 +315,6 @@ app.MapPost("/registrations", async (
     ClaimsPrincipal principal,
     RegistrationDbContext db,
     CourseCapacity.CourseCapacityClient client,
-    IEventPublisher publisher,
     ILogger<Program> logger) =>
 {
 
@@ -401,10 +438,34 @@ app.MapPost("/registrations", async (
 
     db.Registrations.Add(registration);
 
-    try
+try
+{
+    await using var transaction =
+        await db.Database.BeginTransactionAsync();
+
+    // Luu thong tin dang ky
+    await db.SaveChangesAsync();
+
+    // Tao su kien dang ky
+    var registrationEvent = new RegistrationEvent
     {
-        await db.SaveChangesAsync();
-    }
+        EventType = RegistrationEventTypes.Created,
+        RegistrationId = registration.Id,
+        StudentId = registration.StudentId,
+        CourseId = registration.CourseId,
+        RemainingSeats = reserve.RemainingSeats,
+        OccurredAt = DateTime.UtcNow
+    };
+
+    // Luu su kien vao Outbox
+    db.OutboxMessages.Add(
+        OutboxMessage.Create(registrationEvent));
+
+    await db.SaveChangesAsync();
+
+    // Commit ca dang ky va Outbox
+    await transaction.CommitAsync();
+}
     catch (DbUpdateException ex)
         when (ex.InnerException is PostgresException pg)
     {
@@ -469,48 +530,18 @@ app.MapPost("/registrations", async (
         "Student {StudentId} registered course {CourseId}",
         request.StudentId,
         request.CourseId);
-        // Tao su kien dang ky hoc phan
-var registrationEvent = new RegistrationEvent
-{
-    EventType = RegistrationEventTypes.Created,
-    RegistrationId = registration.Id,
-    StudentId = registration.StudentId,
-    CourseId = registration.CourseId,
-    RemainingSeats = reserve.RemainingSeats,
-    OccurredAt = DateTime.UtcNow
-};
+        return Results.Json(new
+        {
+            message = "Dang ky hoc phan thanh cong",
+            registrationId = registration.Id,
+            registration.StudentId,
+            registration.CourseId,
+            registration.Status,
+            remainingSeats = reserve.RemainingSeats,
+            eventQueued = true
+        }, statusCode: 201);
 
-bool eventPublished = false;
-
-try
-{
-    using var timeout =
-        new CancellationTokenSource(TimeSpan.FromSeconds(15));
-
-    await publisher.PublishAsync(
-        registrationEvent, timeout.Token);
-
-    eventPublished = true;
-}
-catch (Exception ex)
-{
-    logger.LogError(
-        ex,
-        "Khong the phat su kien {EventId}",
-        registrationEvent.EventId);
-}
-
-return Results.Json(new
-{
-    message = "Dang ky hoc phan thanh cong",
-    registrationId = registration.Id,
-    registration.StudentId,
-    registration.CourseId,
-    registration.Status,
-    remainingSeats = reserve.RemainingSeats,
-    eventPublished
-}, statusCode: 201);
-}).RequireAuthorization("StudentOnly");
+        }).RequireAuthorization("StudentOnly");
 
 // Huy dang ky hoc phan
 app.MapDelete("/registrations/{id:int}", async (
@@ -518,7 +549,6 @@ app.MapDelete("/registrations/{id:int}", async (
     ClaimsPrincipal principal,
     RegistrationDbContext db,
     CourseCapacity.CourseCapacityClient client,
-    IEventPublisher publisher,
     ILogger<Program> logger) =>
 {
 
@@ -558,34 +588,78 @@ app.MapDelete("/registrations/{id:int}", async (
         });
     }
 
-    // Cap nhat trang thai co dieu kien
-    var affectedRows = await db.Registrations
-        .Where(r => r.Id == id
-            && r.Status == "Registered")
-        .ExecuteUpdateAsync(setters => setters
-            .SetProperty(r => r.Status, "Cancelled")
-            .SetProperty(r => r.CancelledAt,
-                (DateTime?)DateTime.UtcNow));
-
-    if (affectedRows == 0)
+        try
     {
-        return Results.Conflict(new
+        await using var transaction =
+            await db.Database.BeginTransactionAsync();
+
+        // Cap nhat trang thai co dieu kien
+        var affectedRows = await db.Registrations
+            .Where(r => r.Id == id
+                && r.Status == "Registered")
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(r => r.Status, "Cancelled")
+                .SetProperty(r => r.CancelledAt,
+                    (DateTime?)DateTime.UtcNow));
+
+        if (affectedRows == 0)
         {
-            message = "Dang ky khong con hieu luc"
-        });
-    }
+            return Results.Conflict(new
+            {
+                message = "Dang ky khong con hieu luc"
+            });
+        }
 
-    CapacityResponse release;
-
-    try
-    {
-        // Goi gRPC de tra lai cho
-        release = await client.ReleaseSeatAsync(
+        // Goi gRPC tra lai cho
+        var release = await client.ReleaseSeatAsync(
             new CapacityRequest
             {
                 CourseId = registration.CourseId
             },
             deadline: DateTime.UtcNow.AddSeconds(30));
+
+        if (!release.Success)
+        {
+            return Results.Conflict(new
+            {
+                message = "Khong the tra lai cho hoc phan"
+            });
+        }
+
+        // Tao su kien huy dang ky
+        var registrationEvent = new RegistrationEvent
+        {
+            EventType = RegistrationEventTypes.Cancelled,
+            RegistrationId = registration.Id,
+            StudentId = registration.StudentId,
+            CourseId = registration.CourseId,
+            RemainingSeats = release.RemainingSeats,
+            OccurredAt = DateTime.UtcNow
+        };
+
+        // Luu su kien vao Outbox
+        db.OutboxMessages.Add(
+            OutboxMessage.Create(registrationEvent));
+
+        await db.SaveChangesAsync();
+
+        // Commit trang thai huy va Outbox
+        await transaction.CommitAsync();
+
+        logger.LogInformation(
+            "Registration {RegistrationId} cancelled",
+            id);
+
+        return Results.Ok(new
+        {
+            message = "Huy dang ky thanh cong",
+            registrationId = id,
+            registration.StudentId,
+            registration.CourseId,
+            status = "Cancelled",
+            remainingSeats = release.RemainingSeats,
+            eventQueued = true
+        });
     }
     catch (RpcException ex)
     {
@@ -598,69 +672,16 @@ app.MapDelete("/registrations/{id:int}", async (
             message = "Can kiem tra lai trang thai tra cho"
         }, statusCode: 503);
     }
-
-    if (!release.Success)
-    {
-        // Khoi phuc trang thai neu gRPC xac nhan
-        // viec tra cho khong thanh cong
-        await db.Registrations
-            .Where(r => r.Id == id
-                && r.Status == "Cancelled")
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(r => r.Status, "Registered")
-                .SetProperty(r => r.CancelledAt,
-                    (DateTime?)null));
-
-        return Results.Conflict(new
-        {
-            message = "Khong the tra lai cho hoc phan"
-        });
-    }
-
-    logger.LogInformation(
-        "Registration {RegistrationId} cancelled",
-        id);
-    // Tao su kien huy dang ky hoc phan
-    var registrationEvent = new RegistrationEvent
-    {
-        EventType = RegistrationEventTypes.Cancelled,
-        RegistrationId = registration.Id,
-        StudentId = registration.StudentId,
-        CourseId = registration.CourseId,
-        RemainingSeats = release.RemainingSeats,
-        OccurredAt = DateTime.UtcNow
-    };
-
-    bool eventPublished = false;
-
-    try
-    {
-        using var timeout =
-            new CancellationTokenSource(TimeSpan.FromSeconds(15));
-
-        await publisher.PublishAsync(
-            registrationEvent, timeout.Token);
-
-        eventPublished = true;
-    }
     catch (Exception ex)
     {
-        logger.LogError(
-            ex,
-            "Khong the phat su kien {EventId}",
-            registrationEvent.EventId);
-    }
+        logger.LogError(ex,
+            "Loi huy dang ky {Id}", id);
 
-    return Results.Ok(new
-    {
-        message = "Huy dang ky thanh cong",
-        registrationId = id,
-        registration.StudentId,
-        registration.CourseId,
-        status = "Cancelled",
-        remainingSeats = release.RemainingSeats,
-        eventPublished
-    });
+        return Results.Json(new
+        {
+            message = "Can kiem tra lai trang thai dang ky"
+        }, statusCode: 503);
+    }
 
 }).RequireAuthorization("StudentOnly");
 

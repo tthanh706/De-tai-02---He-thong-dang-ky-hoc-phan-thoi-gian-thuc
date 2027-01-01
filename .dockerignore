@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/.git/
+**/node_modules/
+**/TestResults/
+**/*.user
+**/*.log
+**/*.pfx
+**/.env
+**/.env.*
+.git
+.gitignore

@@ -24,4 +24,16 @@
     <UserSecretsId>7c177e7c-050d-44a6-8d56-fbc4d72bf661</UserSecretsId>
   </PropertyGroup>
 
+  <ItemGroup>
+  <Content Include="../../database/seed.sql"
+           Link="database/seed.sql"
+           CopyToOutputDirectory="PreserveNewest"
+           CopyToPublishDirectory="PreserveNewest" />
+
+  <Content Include="../../database/audit.sql"
+           Link="database/audit.sql"
+           CopyToOutputDirectory="PreserveNewest"
+           CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -20,10 +20,34 @@ public class RegistrationDbContext : DbContext
 
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<OutboxMessage> OutboxMessages
+    => Set<OutboxMessage>();
+
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Cau hinh bang OutboxMessages
+        modelBuilder.Entity<OutboxMessage>()
+            .HasIndex(x => x.EventId)
+            .IsUnique();
+
+        modelBuilder.Entity<OutboxMessage>()
+            .HasIndex(x => new
+            {
+                x.PublishedAt,
+                x.Id
+            });
+
+        modelBuilder.Entity<OutboxMessage>()
+            .Property(x => x.EventType)
+            .HasMaxLength(50)
+            .IsRequired();
+
+        modelBuilder.Entity<OutboxMessage>()
+            .Property(x => x.Payload)
+            .IsRequired();
 
         modelBuilder.Entity<Student>()
             .HasIndex(s => s.StudentCode)

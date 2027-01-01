@@ -28,4 +28,29 @@ var app = builder.Build();
 // Dang ky gRPC Service
 app.MapGrpcService<CapacityGrpcService>();
 
+app.MapGet("/health", async (
+    CapacityDbContext db,
+    CancellationToken cancellationToken) =>
+{
+    var databaseConnected =
+        await db.Database.CanConnectAsync(cancellationToken);
+
+    if (!databaseConnected)
+    {
+        return Results.Json(new
+        {
+            service = "Course Capacity Service",
+            status = "Unhealthy",
+            database = "Disconnected"
+        }, statusCode: 503);
+    }
+
+    return Results.Ok(new
+    {
+        service = "Course Capacity Service",
+        status = "Healthy",
+        database = "Connected"
+    });
+});
+
 app.Run();

@@ -213,6 +213,11 @@ app.MapGet("/", () => new
     status = "Running"
 });
 
+app.MapGet("/health", () => Results.Ok(new
+{
+    service = "Notification Service",
+    status = "Healthy"
+}));
 
 // DANG KY HUB VA BAO VE BANG JWT
 
